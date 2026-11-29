@@ -10,7 +10,9 @@ class SchoolSection(models.Model):
     _order = "code desc, name"
 
     _code_unique = models.Constraint("unique(code)", "The code must be unique!")
-
+    _section_name_unique = models.Constraint(
+        "unique(name, class_id, academic_year_id)", "The section name must be unique!"
+    )
     name = fields.Char(string="Section Name", required=True, index=True)
     code = fields.Char(required=True, index=True, copy=False, string="Section Code")
     capacity = fields.Integer(
@@ -29,6 +31,14 @@ class SchoolSection(models.Model):
     class_id = fields.Many2one(
         "school.class", string="Class", required=True, ondelete="restrict", index=True
     )
+    display_name = fields.Char(string="Display Name", compute="_compute_display_name")
+    capacity_status = fields.Selection(
+        [
+            ("available", "Available"),
+            ("nearly_full", "Nearly Full"),
+            ("full", "Full"),
+        ],default="available", string="Capacity Status", compute="_compute_capacity_status"
+    )
 
     academic_year_id = fields.Many2one(
         "school.academic_year",
@@ -37,8 +47,8 @@ class SchoolSection(models.Model):
         ondelete="restrict",
         index=True,
     )
-    #many section to one teacher
-    class_teacher_id = fields.Many2one(  
+    # many section to one teacher
+    class_teacher_id = fields.Many2one(
         "school.teacher",
         string="Class Teacher",
         ondelete="restrict",
@@ -47,7 +57,7 @@ class SchoolSection(models.Model):
 
     student_ids = fields.One2many("school.student", "section_id", string="Students")
 
-    @api.constrains("capacity","student_ids")
+    @api.constrains("capacity", "student_ids")
     def _check_capacity(self):
         for section in self:
             if section.capacity <= 0:
@@ -57,25 +67,37 @@ class SchoolSection(models.Model):
                     "The section cannot contain more students than its capacity."
                 )
 
-
-
-
     @api.depends("capacity", "student_ids")
     def _compute_available_seats(self):
         for section in self:
-            section.available_seats = max(section.capacity - len(section.student_ids), 0)
+            section.available_seats = max(
+                section.capacity - len(section.student_ids), 0
+            )
 
     @api.depends("capacity", "student_ids")
     def _compute_is_full(self):
         for section in self:
             section.is_full = len(section.student_ids) >= section.capacity
 
-
     @api.depends("student_ids")
     def _compute_student_count(self):
         for section in self:
             section.student_count = len(section.student_ids)
 
+    @api.depends("name", "class_id.name", "academic_year_id.name")
+    def _compute_display_name(self):
+        for section in self:
+            section.display_name = f"{section.name} / {section.class_id.name} / {section.academic_year_id.name}"
 
 
-    
+    @api.depends("capacity", "student_count")
+    def _compute_capacity_status(self):
+        for section in self:
+            percentage = (section.student_count / section.capacity) * 100
+
+            if percentage >= 100:
+                section.capacity_status = "full"
+            elif percentage >= 90:
+                section.capacity_status = "nearly_full"
+            else:
+                section.capacity_status = "available"

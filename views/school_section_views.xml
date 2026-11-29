@@ -42,10 +42,12 @@
                             <field name="academic_year_id"/>
                             <field name="class_teacher_id"/>
                             <field name="active"/>
+                            <field name="display_name" />
                         </group>
 
                         <group string="Capacity">
                             <field name="capacity"/>
+                            <field name="capacity_status" />
                             <field name="student_count" readonly="1"/>
                             <field name="available_seats" readonly="1"/>
                             <field name="is_full" readonly="1"/>
