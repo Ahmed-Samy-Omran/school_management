@@ -4,3 +4,4 @@ access_scholl_teacher,access.scholl.teacher,model_school_teacher,base.group_user
 access_scholl_academic_year,access.scholl.academic.year,model_school_academic_year,base.group_user,1,1,1,1
 access_scholl_class,access.scholl.class,model_school_class,base.group_user,1,1,1,1
 access_scholl_section,access.scholl.section,model_school_section,base.group_user,1,1,1,1
+access_scholl_enrollment,access.scholl.enrollment,model_school_enrollment,base.group_user,1,1,1,1

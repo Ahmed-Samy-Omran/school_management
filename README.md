@@ -6,14 +6,14 @@
 ![Status](https://img.shields.io/badge/Status-In%20Development-orange?style=for-the-badge)
 
 A standalone **Odoo 19** module to manage students, teachers, academic years,
-classes (grades), sections and enrollment. This repository contains **only** the
-`school_management` module.
+classes (grades), sections and enrollments. This repository contains **only**
+the `school_management` module.
 
 ---
 
 ## 📌 Overview
 
-The module adds a **School Management** application to Odoo with five
+The module adds a **School Management** application to Odoo with six
 registries:
 
 - **Students** — registration, personal data, computed age, section assignment
@@ -25,6 +25,9 @@ registries:
 - **Classes (Grades)** — ordered registry with a unique code and its sections.
 - **Sections** — class + academic year + optional class teacher, capacity,
   enrolled students, available seats and full/not-full state.
+- **Enrollments** — a student's placement in a grade and section for an
+  academic year, with an auto-generated number and a draft → confirmed →
+  cancelled lifecycle.
 
 | Feature | Description |
 | --- | --- |
@@ -33,17 +36,21 @@ registries:
 | Academic year management | Create school years, track duration and lifecycle state |
 | Class (grade) management | Create grades with a unique code, ordering and section list |
 | Section management | Create sections linked to a grade, academic year and class teacher |
-| Enrollment | Students belong to a section; capacity and available seats are enforced |
-| Unique identifiers | `unique(admission_number)`, `unique(employee_number)` and `unique(code)` on years, classes and sections at DB level |
+| Enrollment management | Create, confirm, cancel and reset school enrollments |
+| Enrollment numbering | Auto-generated unique number from the `school.enrollment` sequence (`/ENR/YYYY/0001`) |
+| Enrollment validation | Section must match the selected grade and academic year |
+| Duplicate prevention | A student cannot have two active (draft or confirmed) enrollments in the same academic year |
+| Enrollment capacity check | An enrollment can only be confirmed when its section still has available seats |
+| Unique identifiers | `unique(admission_number)`, `unique(employee_number)`, `unique(enrollment_number)` and `unique(code)` on years, classes and sections at DB level |
 | Auto-computed age | Derived from the student's date of birth, always up to date |
 | Auto-computed years of service | Derived from the teacher's hire date |
 | Auto-computed duration | Academic year length in days, derived from its start/end dates |
-| Auto-computed counts and seats | Section student count, available seats and class section count |
+| Auto-computed counts and seats | Section student count from confirmed enrollments, available seats and class section count |
 | Stored full state | `is_full` is stored so search filters can use it in domains |
 | Contact summary | Teacher email/phone summarized in one stored field |
-| Validations | Future dates, invalid emails, invalid periods, overlapping active years and invalid section capacity are rejected |
+| Validations | Future dates, invalid emails, invalid periods, overlapping active years, mismatched enrollment placement and duplicate enrollments are rejected |
 | Current year rule | Only one active academic year can be marked as current |
-| Search & filters | Name / number / email / code search, active/full filters and grouping by class, year or teacher |
+| Search & filters | Name / number / email / code search, active/full filters, enrollment status filters and grouping by class, year, teacher or enrollment state |
 | Multi-user access | Access rights defined for internal users |
 
 ---
@@ -79,16 +86,22 @@ flowchart TD
     B4 --> B4c["Constraints<br/>unique(code)"]
 
     B --> B5["school.section"]
-    B5 --> B5a["Fields<br/>name, code, capacity, class_id,<br/>academic_year_id, class_teacher_id,<br/>student_ids, active"]
-    B5 --> B5b["Computed<br/>student_count, available_seats<br/>is_full «stored»"]
-    B5 --> B5c["Constraints<br/>unique(code)<br/>capacity > 0<br/>students <= capacity"]
+    B5 --> B5a["Fields<br/>name, code, capacity, class_id,<br/>academic_year_id, class_teacher_id,<br/>student_ids, enrollment_ids, active"]
+    B5 --> B5b["Computed<br/>student_count, available_seats<br/>is_full «stored», capacity_status"]
+    B5 --> B5c["Constraints<br/>unique(code)<br/>unique(name, class, year)<br/>confirmed enrollments <= capacity"]
+
+    B --> B6["school.enrollment"]
+    B6 --> B6a["Fields<br/>enrollment_number, student_id,<br/>academic_year_id, grade_id, section_id,<br/>state"]
+    B6 --> B6b["Constraints<br/>unique(enrollment_number)<br/>section matches grade and year<br/>no duplicate active enrollment"]
+    B6 --> B6c["Actions<br/>action_confirm · action_cancel<br/>action_reset_to_draft"]
 
     C --> C1["Student Views<br/>list · form · search"]
     C --> C2["Teacher Views<br/>list · form · search"]
     C --> C3["Academic Year Views<br/>list · form · search"]
     C --> C4["Class Views<br/>list · form · search"]
     C --> C5["Section Views<br/>list · form · search"]
-    C --> C6["Window Actions<br/>action_school_student<br/>action_school_teacher<br/>action_academic_year<br/>action_school_class<br/>action_school_section"]
+    C --> C7["Enrollment Views<br/>list · form · search"]
+    C --> C6["Window Actions<br/>action_school_student<br/>action_school_teacher<br/>action_academic_year<br/>action_school_class<br/>action_school_section<br/>action_school_enrollment"]
 
     D --> D1["ir.model.access.csv<br/>base.group_user: R/W/C/D"]
 
@@ -98,12 +111,14 @@ flowchart TD
     E1 --> E4["Academic Years"]
     E1 --> E5["Grades"]
     E1 --> E6["Sections"]
+    E1 --> E7["Enrollments"]
 
     C1 --> E2
     C2 --> E3
     C3 --> E4
     C4 --> E5
     C5 --> E6
+    C7 --> E7
 ```
 
 ---
@@ -180,20 +195,43 @@ classDiagram
         +Many2one academic_year_id «required»
         +Many2one class_teacher_id
         +One2many student_ids
+        +One2many enrollment_ids
         +Integer student_count «computed»
         +Integer available_seats «computed»
         +Boolean is_full «computed, stored»
+        +Selection capacity_status «computed»
         +Boolean active
         +_compute_student_count()
         +_compute_available_seats()
         +_compute_is_full()
+        +_compute_capacity_status()
         +_check_capacity()
+    }
+
+    class school_enrollment {
+        +Char enrollment_number «unique»
+        +Many2one student_id «required»
+        +Many2one academic_year_id «required»
+        +Many2one grade_id «required»
+        +Many2one section_id «required»
+        +Selection state «draft · confirmed · cancelled»
+        +create()
+        +_check_section_grade_consistency()
+        +_check_student_enrollment()
+        +_check_enrollment_eligibility()
+        +action_confirm()
+        +action_cancel()
+        +action_reset_to_draft()
     }
 
     school_class "1" --> "*" school_section : class_id / section_ids
     school_academic_year "1" --> "*" school_section : academic_year_id
     school_teacher "1" --> "*" school_section : class_teacher_id
     school_section "1" --> "*" school_student : section_id / student_ids
+    school_section "1" --> "*" school_enrollment : section_id / enrollment_ids
+    school_student "1" --> "*" school_enrollment : student_id
+    school_academic_year "1" --> "*" school_enrollment : academic_year_id
+    school_class "1" --> "*" school_enrollment : grade_id
 ```
 
 ### `school.student` fields
@@ -253,15 +291,54 @@ classDiagram
 | --- | --- | --- |
 | `name` | Char | Required, indexed |
 | `code` | Char | Required, unique, indexed, not copied |
-| `capacity` | Integer | Required, defaults to 30, must be greater than zero |
+| `capacity` | Integer | Required, defaults to 30 |
 | `class_id` | Many2one | Required grade (`school.class`), restrict on delete |
 | `academic_year_id` | Many2one | Required academic year, restrict on delete |
 | `class_teacher_id` | Many2one | Optional teacher (`school.teacher`), restrict on delete |
-| `student_ids` | One2many | Enrolled students (`school.student`) |
-| `student_count` | Integer | Computed from `student_ids` (not stored) |
-| `available_seats` | Integer | Computed from `capacity` and `student_ids` (not stored) |
+| `student_ids` | One2many | Students assigned directly to the section (`school.student`) |
+| `enrollment_ids` | One2many | Enrollments recorded for the section (`school.enrollment`) |
+| `student_count` | Integer | Computed from **confirmed** enrollments (not stored) |
+| `available_seats` | Integer | Computed from `capacity` and `student_count` (not stored) |
 | `is_full` | Boolean | Computed and **stored**, so it can be used in search domains |
+| `capacity_status` | Selection | Computed: `available`, `nearly_full` (≥ 90%) or `full` |
 | `active` | Boolean | Enables archive/unarchive |
+
+### `school.enrollment` fields
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `enrollment_number` | Char | Required, unique, read-only; generated from the `school.enrollment` sequence |
+| `student_id` | Many2one | Required student (`school.student`), restrict on delete |
+| `academic_year_id` | Many2one | Required academic year, restrict on delete |
+| `grade_id` | Many2one | Required grade (`school.class`), restrict on delete |
+| `section_id` | Many2one | Required section, restrict on delete |
+| `state` | Selection | `draft` → `confirmed` → `cancelled`; defaults to `draft` |
+
+### Enrollment lifecycle
+
+```mermaid
+flowchart TD
+    New([Create enrollment]) --> Draft[draft<br/>number generated]
+    Draft -- action_confirm --> V{Section matches grade and year,<br/>year open, no duplicate,<br/>seats available?}
+    V -- No --> Err[ValidationError]
+    V -- Yes --> Confirmed[confirmed]
+    Confirmed -- action_cancel --> Cancelled[cancelled]
+    Cancelled -- action_reset_to_draft --> V
+```
+
+**Rules**
+
+- `enrollment_number` is unique and generated by the sequence
+  `/ENR/%(year)s/0001`; creation fails with a `UserError` if the sequence is
+  missing.
+- The selected section must belong to the selected grade and academic year
+  (`ValidationError`).
+- A student cannot have two draft or confirmed enrollments in the same academic
+  year (`ValidationError`).
+- Only enrollments in `draft` can be confirmed, only `confirmed` enrollments can
+  be cancelled, and only `cancelled` enrollments can be reset to draft.
+- Confirmation requires an **open, active** academic year and a section that is
+  not full (`available_seats > 0`).
 
 ### Academic year lifecycle
 
@@ -290,24 +367,27 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    New([Create / edit section]) --> V{capacity > 0 and<br/>students <= capacity?}
-    V -- No --> Err[ValidationError]
-    V -- Yes --> C1[Compute student_count]
+    Save([Create / edit section or enrollment]) --> C1[Compute student_count<br/>from confirmed enrollments]
     C1 --> C2[Compute available_seats]
     C2 --> C3[Compute and store is_full<br/>for search filters]
-    C3 --> OK([Record saved])
+    C3 --> C4[Compute capacity_status<br/>available · nearly_full · full]
+    C4 --> OK([Record saved])
 ```
 
 **Constraints**
 
 - `school.class.code` and `school.section.code` must be unique (DB constraint).
-- Section capacity must be greater than zero and cannot be lower than the number
-  of enrolled students (`ValidationError`).
+- A section name must be unique within its class and academic year (DB
+  constraint).
 - A section requires a class and an academic year; a student requires a section.
   Deleting a referenced record is restricted.
+- Enrollment confirmation is rejected when the section is already full, so a
+  section cannot be overfilled through the enrollment workflow.
 - `section_count`, `student_count` and `available_seats` are computed on the fly;
   `is_full` is stored so the **Full Sections** / **Sections With Seats** search
   filters can use it in their domains.
+- `capacity_status` is `available` below 90% capacity, `nearly_full` from 90% and
+  `full` at 100%.
 
 ### Business rules
 
@@ -325,16 +405,18 @@ flowchart TD
 **Constraints**
 
 - `school.student.admission_number`, `school.teacher.employee_number`,
-  `school.academic_year.code`, `school.class.code` and `school.section.code`
-  must be unique (DB constraint).
+  `school.enrollment.enrollment_number`, `school.academic_year.code`,
+  `school.class.code` and `school.section.code` must be unique (DB constraint).
 - `date_of_birth` and `hire_date` cannot be future dates (`ValidationError`).
 - Teacher `email`, when filled, must match a valid email pattern.
 - Academic years require a valid period and cannot overlap when active
   (`ValidationError`).
 - Only one active, open academic year can be current (`ValidationError`).
-- `age`, `years_of_service`, `duration_days`, `section_count`, `student_count`
-  and `available_seats` are computed on the fly; `contact_summary` and `is_full`
-  are computed and stored.
+- Enrollments must match the selected grade and academic year, and a student
+  cannot hold two active enrollments in the same year (`ValidationError`).
+- `age`, `years_of_service`, `duration_days`, `section_count`, `student_count`,
+  `available_seats` and `capacity_status` are computed on the fly;
+  `contact_summary` and `is_full` are computed and stored.
 
 ---
 
@@ -351,15 +433,19 @@ school_management/
 │   ├── teacher.py
 │   ├── academic_year.py
 │   ├── school_class.py
-│   └── section.py
+│   ├── section.py
+│   └── enrollment.py
 ├── security/
 │   └── ir.model.access.csv
+├── data/
+│   └── sequence.xml
 ├── views/
 │   ├── student_views.xml
 │   ├── teacher_views.xml
 │   ├── academic_year_views.xml
 │   ├── school_class_views.xml
-│   └── school_section_views.xml
+│   ├── school_section_views.xml
+│   └── enrollment_views.xml
 ├── .gitignore
 └── README.md
 ```
@@ -378,8 +464,8 @@ school_management/
 3. In Odoo: **Apps → Update Apps List**.
 4. Search for **School Management System** and click **Install**.
 5. If the module is already installed, click **Upgrade** instead to load new
-   models, views and menus. Version `19.0.1.2.0` adds the class and section
-   models, so an upgrade is required on existing databases.
+   models, views and menus. Version `19.0.1.3.0` adds the enrollment model and
+   sequence, so an upgrade is required on existing databases.
 
 > Requires Odoo **19.0**.
 
@@ -401,11 +487,17 @@ school_management/
    and description. The **Sections** tab lists the grade's sections.
 6. **Sections → New**: fill the name, unique code, grade and academic year;
    optionally choose a class teacher and set the capacity. Student count,
-   available seats and full state are computed automatically.
-7. Use the search bar to filter **Active / Archived** and **Full Sections /
+   available seats, full state and capacity status are computed automatically.
+7. **Enrollments → New**: choose a student, academic year, grade and section.
+   The enrollment number is generated automatically. Use **Confirm Enrollment**
+   to activate it (validates the year, duplicate enrollment and section
+   capacity), **Cancel Enrollment** to cancel it, or **Reset to Draft** to try
+   again.
+8. Use the search bar to filter **Active / Archived** and **Full Sections /
    Sections With Seats**, filter academic years by state or current year,
-   filter teachers by employment type or specialization, and group by grade,
-   academic year, class teacher, gender or specialization.
+   filter enrollments by status, filter teachers by employment type or
+   specialization, and group by grade, academic year, class teacher, gender,
+   specialization or enrollment status.
 
 ---
 
@@ -419,8 +511,9 @@ graph LR
     D --> E["✅ Search & filters"]
     E --> F["✅ Teacher model, views & rules"]
     F --> F2["✅ Academic year model, views & rules"]
-    F2 --> G["✅ Classes, sections & enrollment"]
-    G --> H["⬜ Attendance"]
+    F2 --> G["✅ Classes & sections"]
+    G --> G2["✅ Enrollment workflow"]
+    G2 --> H["⬜ Attendance"]
     H --> I["⬜ Grades & reports"]
 ```
 
@@ -436,7 +529,8 @@ graph LR
 - [x] Class (grade) model: unique code, ordering and computed section count
 - [x] Section model: class/year/teacher links, capacity rules, computed seats and stored full state
 - [x] Class and section list / form / search views, actions and menus
-- [x] Enrollment: students assigned to sections with capacity enforcement
+- [x] Enrollment model: auto-numbering, grade/year matching, duplicate prevention and confirm/cancel/reset workflow
+- [x] Enrollment list / form / search views, action and menu
 - [ ] Attendance
 - [ ] Grades & reports
 

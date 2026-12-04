@@ -1,5 +1,3 @@
-from attrs import field
-
 from odoo import models, fields, api
 from odoo.exceptions import ValidationError
 
@@ -37,7 +35,10 @@ class SchoolSection(models.Model):
             ("available", "Available"),
             ("nearly_full", "Nearly Full"),
             ("full", "Full"),
-        ],default="available", string="Capacity Status", compute="_compute_capacity_status"
+        ],
+        default="available",
+        string="Capacity Status",
+        compute="_compute_capacity_status",
     )
 
     academic_year_id = fields.Many2one(
@@ -56,43 +57,53 @@ class SchoolSection(models.Model):
     )
 
     student_ids = fields.One2many("school.student", "section_id", string="Students")
+    enrollment_ids = fields.One2many(
+        "school.enrollment", "section_id", string="Enrollments"
+    )
 
-    @api.constrains("capacity", "student_ids")
+    @api.constrains("capacity", "student_ids", "enrollment_ids")
     def _check_capacity(self):
         for section in self:
             if section.capacity <= 0:
                 raise ValidationError("Capacity must be greater than zero.")
-            if len(section.student_ids) > section.capacity:
+            if section.student_count > section.capacity:
                 raise ValidationError(
                     "The section cannot contain more students than its capacity."
                 )
 
-    @api.depends("capacity", "student_ids")
+    # compute the number of available seats based on capacity and student count
+    @api.depends("capacity", "enrollment_ids.state")
     def _compute_available_seats(self):
         for section in self:
-            section.available_seats = max(
-                section.capacity - len(section.student_ids), 0
-            )
+            section.available_seats = max(section.capacity - section.student_count, 0)
 
-    @api.depends("capacity", "student_ids")
+    # compute whether the section is full based on capacity and student count
+    @api.depends("capacity", "enrollment_ids.state")
     def _compute_is_full(self):
         for section in self:
-            section.is_full = len(section.student_ids) >= section.capacity
+            section.is_full = section.student_count >= section.capacity
 
-    @api.depends("student_ids")
+    # compute the number of students in the section based on confirmed enrollments
+    @api.depends("enrollment_ids.state")
     def _compute_student_count(self):
         for section in self:
-            section.student_count = len(section.student_ids)
+            confirmed_enrollments = section.enrollment_ids.filtered(
+                lambda enrollment: enrollment.state == "confirmed"
+            )
+            section.student_count = len(confirmed_enrollments)
 
     @api.depends("name", "class_id.name", "academic_year_id.name")
     def _compute_display_name(self):
         for section in self:
             section.display_name = f"{section.name} / {section.class_id.name} / {section.academic_year_id.name}"
 
-
     @api.depends("capacity", "student_count")
     def _compute_capacity_status(self):
         for section in self:
+            if section.capacity == 0:
+                section.capacity_status = "available"
+                continue
+
             percentage = (section.student_count / section.capacity) * 100
 
             if percentage >= 100:

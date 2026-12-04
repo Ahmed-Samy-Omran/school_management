@@ -1,6 +1,6 @@
 {
     'name': 'School Management System',
-    'version': '19.0.1.2.0',
+    'version': '19.0.1.3.0',
     'summary': 'Manage students and school operations',
     'description': """
         School Management System
@@ -25,6 +25,8 @@
         'views/academic_year_views.xml',
         'views/school_class_views.xml',
         'views/school_section_views.xml',
+        'views/enrollment_views.xml',
+        'data/sequence.xml',
     ],
     'application': True,
     'installable': True,
