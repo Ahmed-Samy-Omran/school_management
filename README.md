@@ -452,6 +452,22 @@ school_management/
 
 ---
 
+## Screenshots
+
+### Student Form
+![Student Form](docs/student-form.jpg)
+Student profile with admission number, computed age, and contact information.
+
+### Enrollment Form
+![Enrollment Form](docs/enrollment-form.jpg)
+Student enrollment with academic year, grade, section, and confirmed state.
+
+### Sections List
+![Sections List](docs/sections-list.jpg)
+Sections list with capacity, student count, and available seats.
+
+---
+
 ## ⚙️ Installation
 
 1. Clone the module into your Odoo **addons** path:
