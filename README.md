@@ -26,8 +26,8 @@ registries:
 - **Sections** — class + academic year + optional class teacher, capacity,
   enrolled students, available seats and full/not-full state.
 - **Enrollments** — a student's placement in a grade and section for an
-  academic year, with an auto-generated number and a draft → confirmed →
-  cancelled lifecycle.
+  academic year, with an auto-generated number, a draft → confirmed →
+  cancelled lifecycle, a chatter, activities and tracked field changes.
 
 | Feature | Description |
 | --- | --- |
@@ -41,6 +41,7 @@ registries:
 | Enrollment validation | Section must match the selected grade and academic year |
 | Duplicate prevention | A student cannot have two active (draft or confirmed) enrollments in the same academic year |
 | Enrollment capacity check | An enrollment can only be confirmed when its section still has available seats |
+| Chatter & activities | Enrollments include a chatter, activity scheduling and tracked field changes (via the `mail` module) |
 | Unique identifiers | `unique(admission_number)`, `unique(employee_number)`, `unique(enrollment_number)` and `unique(code)` on years, classes and sections at DB level |
 | Auto-computed age | Derived from the student's date of birth, always up to date |
 | Auto-computed years of service | Derived from the teacher's hire date |
@@ -63,6 +64,7 @@ flowchart TD
     A --> C["Views"]
     A --> D["Security"]
     A --> E["Menus"]
+    A --> F["Dependencies<br/>base · mail"]
 
     B --> B1["school.student"]
     B1 --> B1a["Fields<br/>name, admission_number, gender,<br/>date_of_birth, email, phone,<br/>section_id «required», active"]
@@ -94,6 +96,7 @@ flowchart TD
     B6 --> B6a["Fields<br/>enrollment_number, student_id,<br/>academic_year_id, grade_id, section_id,<br/>state"]
     B6 --> B6b["Constraints<br/>unique(enrollment_number)<br/>section matches grade and year<br/>no duplicate active enrollment"]
     B6 --> B6c["Actions<br/>action_confirm · action_cancel<br/>action_reset_to_draft"]
+    B6 --> B6d["Mail integration<br/>mail.thread · mail.activity.mixin<br/>chatter · activities · tracking"]
 
     C --> C1["Student Views<br/>list · form · search"]
     C --> C2["Teacher Views<br/>list · form · search"]
@@ -209,6 +212,8 @@ classDiagram
     }
 
     class school_enrollment {
+        +MailThread mail.thread
+        +MailActivities mail.activity.mixin
         +Char enrollment_number «unique»
         +Many2one student_id «required»
         +Many2one academic_year_id «required»
@@ -313,6 +318,7 @@ classDiagram
 | `grade_id` | Many2one | Required grade (`school.class`), restrict on delete |
 | `section_id` | Many2one | Required section, restrict on delete |
 | `state` | Selection | `draft` → `confirmed` → `cancelled`; defaults to `draft` |
+| `message_ids` / activities | Mail | Chatter messages, scheduled activities and tracked changes (via `mail.thread` and `mail.activity.mixin`) |
 
 ### Enrollment lifecycle
 
@@ -339,6 +345,8 @@ flowchart TD
   be cancelled, and only `cancelled` enrollments can be reset to draft.
 - Confirmation requires an **open, active** academic year and a section that is
   not full (`available_seats > 0`).
+- The enrollment number, student, academic year, section and status are tracked,
+  and state changes are logged in the enrollment chatter.
 
 ### Academic year lifecycle
 
@@ -480,10 +488,11 @@ Sections list with capacity, student count, and available seats.
 3. In Odoo: **Apps → Update Apps List**.
 4. Search for **School Management System** and click **Install**.
 5. If the module is already installed, click **Upgrade** instead to load new
-   models, views and menus. Version `19.0.1.3.0` adds the enrollment model and
-   sequence, so an upgrade is required on existing databases.
+   models, views and menus. Version `19.0.1.4.0` adds the enrollment chatter,
+   activities and field tracking, so an upgrade is required on existing
+   databases.
 
-> Requires Odoo **19.0**.
+> Requires Odoo **19.0** and the `mail` module (installed by default).
 
 ---
 
@@ -508,7 +517,8 @@ Sections list with capacity, student count, and available seats.
    The enrollment number is generated automatically. Use **Confirm Enrollment**
    to activate it (validates the year, duplicate enrollment and section
    capacity), **Cancel Enrollment** to cancel it, or **Reset to Draft** to try
-   again.
+   again. Use the chatter below the form to log notes, schedule activities and
+   follow tracked field changes.
 8. Use the search bar to filter **Active / Archived** and **Full Sections /
    Sections With Seats**, filter academic years by state or current year,
    filter enrollments by status, filter teachers by employment type or
@@ -547,6 +557,7 @@ graph LR
 - [x] Class and section list / form / search views, actions and menus
 - [x] Enrollment model: auto-numbering, grade/year matching, duplicate prevention and confirm/cancel/reset workflow
 - [x] Enrollment list / form / search views, action and menu
+- [x] Enrollment chatter, activities and field tracking (mail integration)
 - [ ] Attendance
 - [ ] Grades & reports
 

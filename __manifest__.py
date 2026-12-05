@@ -1,6 +1,6 @@
 {
     'name': 'School Management System',
-    'version': '19.0.1.3.0',
+    'version': '19.0.1.4.0',
     'summary': 'Manage students and school operations',
     'description': """
         School Management System
@@ -11,13 +11,14 @@
         - Computed age and years of service
         - Classes (grades), sections and student enrollment
         - Section capacity, available seats and full state
+        - Enrollment chatter, activities and field tracking
         - Email, date and uniqueness validations
         - Search, filters and grouping
     """,
     'category': 'Education',
     'author': 'Ahmed Omran',
     'license': 'LGPL-3',
-    'depends': ['base'],
+    'depends': ['base', 'mail'],
     'data': [
         'security/ir.model.access.csv',
         'views/student_views.xml',

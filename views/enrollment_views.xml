@@ -48,6 +48,7 @@
                         statusbar_visible="draft,confirmed,cancelled"
                     />
                 </header>
+                <chatter/>
 
                 <sheet>
                     <widget
