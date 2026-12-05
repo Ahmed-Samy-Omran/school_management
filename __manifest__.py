@@ -1,6 +1,6 @@
 {
     'name': 'School Management System',
-    'version': '19.0.1.4.0',
+    'version': '19.0.1.5.0',
     'summary': 'Manage students and school operations',
     'description': """
         School Management System
@@ -11,6 +11,7 @@
         - Computed age and years of service
         - Classes (grades), sections and student enrollment
         - Section capacity, available seats and full state
+        - Section enrollment smart button
         - Enrollment chatter, activities and field tracking
         - Email, date and uniqueness validations
         - Search, filters and grouping

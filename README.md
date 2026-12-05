@@ -24,7 +24,8 @@ registries:
   lifecycle and a single current year.
 - **Classes (Grades)** — ordered registry with a unique code and its sections.
 - **Sections** — class + academic year + optional class teacher, capacity,
-  enrolled students, available seats and full/not-full state.
+  enrolled students, available seats, full/not-full state and an enrollments
+  smart button that opens the section's enrollment list.
 - **Enrollments** — a student's placement in a grade and section for an
   academic year, with an auto-generated number, a draft → confirmed →
   cancelled lifecycle, a chatter, activities and tracked field changes.
@@ -36,6 +37,7 @@ registries:
 | Academic year management | Create school years, track duration and lifecycle state |
 | Class (grade) management | Create grades with a unique code, ordering and section list |
 | Section management | Create sections linked to a grade, academic year and class teacher |
+| Section enrollment shortcut | Section form shows an **Enrollments** smart button with a count that opens the enrollments filtered to that section |
 | Enrollment management | Create, confirm, cancel and reset school enrollments |
 | Enrollment numbering | Auto-generated unique number from the `school.enrollment` sequence (`/ENR/YYYY/0001`) |
 | Enrollment validation | Section must match the selected grade and academic year |
@@ -46,7 +48,7 @@ registries:
 | Auto-computed age | Derived from the student's date of birth, always up to date |
 | Auto-computed years of service | Derived from the teacher's hire date |
 | Auto-computed duration | Academic year length in days, derived from its start/end dates |
-| Auto-computed counts and seats | Section student count from confirmed enrollments, available seats and class section count |
+| Auto-computed counts and seats | Section enrollment count, student count from confirmed enrollments, available seats and class section count |
 | Stored full state | `is_full` is stored so search filters can use it in domains |
 | Contact summary | Teacher email/phone summarized in one stored field |
 | Validations | Future dates, invalid emails, invalid periods, overlapping active years, mismatched enrollment placement and duplicate enrollments are rejected |
@@ -89,8 +91,9 @@ flowchart TD
 
     B --> B5["school.section"]
     B5 --> B5a["Fields<br/>name, code, capacity, class_id,<br/>academic_year_id, class_teacher_id,<br/>student_ids, enrollment_ids, active"]
-    B5 --> B5b["Computed<br/>student_count, available_seats<br/>is_full «stored», capacity_status"]
+    B5 --> B5b["Computed<br/>enrollment_count, student_count,<br/>available_seats, is_full «stored»,<br/>capacity_status"]
     B5 --> B5c["Constraints<br/>unique(code)<br/>unique(name, class, year)<br/>confirmed enrollments <= capacity"]
+    B5 --> B5d["Actions<br/>action_open_enrollments"]
 
     B --> B6["school.enrollment"]
     B6 --> B6a["Fields<br/>enrollment_number, student_id,<br/>academic_year_id, grade_id, section_id,<br/>state"]
@@ -199,15 +202,18 @@ classDiagram
         +Many2one class_teacher_id
         +One2many student_ids
         +One2many enrollment_ids
+        +Integer enrollment_count «computed»
         +Integer student_count «computed»
         +Integer available_seats «computed»
         +Boolean is_full «computed, stored»
         +Selection capacity_status «computed»
         +Boolean active
+        +_compute_enrollment_count()
         +_compute_student_count()
         +_compute_available_seats()
         +_compute_is_full()
         +_compute_capacity_status()
+        +action_open_enrollments()
         +_check_capacity()
     }
 
@@ -248,7 +254,7 @@ classDiagram
 | `school.teacher` | Teacher registry | Unique employee number, computed years of service, stored contact summary, email validation |
 | `school.academic_year` | School years | Draft → open → closed lifecycle, computed duration, no overlapping active years, single current year |
 | `school.class` | Grades | Unique code, ordering sequence, computed section count |
-| `school.section` | Sections of a grade in a year | Capacity with computed student count / available seats / stored `is_full`, optional class teacher |
+| `school.section` | Sections of a grade in a year | Capacity with computed student count / available seats / stored `is_full`, optional class teacher, enrollment count smart button |
 | `school.enrollment` | Student placement in a grade & section | Auto-generated number from `school.enrollment` sequence, draft → confirmed → cancelled, duplicate & capacity checks |
 
 ### Enrollment lifecycle
@@ -327,6 +333,9 @@ flowchart TD
   filters can use it in their domains.
 - `capacity_status` is `available` below 90% capacity, `nearly_full` from 90% and
   `full` at 100%.
+- `enrollment_count` counts all enrollments recorded for the section and powers
+  the **Enrollments** smart button, which opens the section-filtered enrollment
+  list.
 
 ### Business rules
 
@@ -419,9 +428,8 @@ Sections list with capacity, student count, and available seats.
 3. In Odoo: **Apps → Update Apps List**.
 4. Search for **School Management System** and click **Install**.
 5. If the module is already installed, click **Upgrade** instead to load new
-   models, views and menus. Version `19.0.1.4.0` adds the enrollment chatter,
-   activities and field tracking, so an upgrade is required on existing
-   databases.
+   models, views and menus. Version `19.0.1.5.0` adds the section enrollment
+   smart button, so an upgrade is required on existing databases.
 
 > Requires Odoo **19.0** and the `mail` module (installed by default).
 
@@ -444,6 +452,8 @@ Sections list with capacity, student count, and available seats.
 6. **Sections → New**: fill the name, unique code, grade and academic year;
    optionally choose a class teacher and set the capacity. Student count,
    available seats, full state and capacity status are computed automatically.
+   Use the **Enrollments** smart button to see the section's enrollments and
+   open a new one with the section pre-filled.
 7. **Enrollments → New**: choose a student, academic year, grade and section.
    The enrollment number is generated automatically. Use **Confirm Enrollment**
    to activate it (validates the year, duplicate enrollment and section
@@ -486,6 +496,7 @@ graph LR
 - [x] Class (grade) model: unique code, ordering and computed section count
 - [x] Section model: class/year/teacher links, capacity rules, computed seats and stored full state
 - [x] Class and section list / form / search views, actions and menus
+- [x] Section enrollment count and smart button to open filtered enrollments
 - [x] Enrollment model: auto-numbering, grade/year matching, duplicate prevention and confirm/cancel/reset workflow
 - [x] Enrollment list / form / search views, action and menu
 - [x] Enrollment chatter, activities and field tracking (mail integration)

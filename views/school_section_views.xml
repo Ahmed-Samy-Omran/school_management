@@ -1,25 +1,25 @@
 <odoo>
     <!-- Class List -->
- <record id="view_school_section_list" model="ir.ui.view">
+    <record id="view_school_section_list" model="ir.ui.view">
         <field name="name">school.section.list</field>
         <field name="model">school.section</field>
         <field name="arch" type="xml">
             <list string="Sections" default_order="academic_year_id, class_id">
-                <field name="name"/>
-                <field name="code"/>
-                <field name="class_id"/>
-                <field name="academic_year_id"/>
-                <field name="class_teacher_id"/>
-                <field name="capacity"/>
-                <field name="student_count"/>
-                <field name="available_seats"/>
-                <field name="is_full"/>
-                <field name="active" optional="hide"/>
+                <field name="name" />
+                <field name="code" />
+                <field name="class_id" />
+                <field name="academic_year_id" />
+                <field name="class_teacher_id" />
+                <field name="capacity" />
+                <field name="student_count" />
+                <field name="available_seats" />
+                <field name="is_full" />
+                <field name="active" optional="hide" />
             </list>
         </field>
     </record>
 
-    
+
     <!-- Section Form -->
     <record id="view_school_section_form" model="ir.ui.view">
         <field name="name">school.section.form</field>
@@ -29,28 +29,44 @@
                 <sheet>
 
                     <div class="oe_title">
-                        <label for="name"/>
+                        <label for="name" />
                         <h1>
-                            <field name="name"/>
+                            <field name="name" />
                         </h1>
+                    </div>
+
+                    <div class="oe_button_box" name="button_box">
+                        <button
+                            name="action_open_enrollments"
+                            type="object"
+                            string="Enrollments"
+                            icon="fa-users"
+                            class="oe_stat_button"
+                        >
+                            <field
+                                name="enrollment_count"
+                                widget="statinfo"
+                                string="Enrollments"
+                            />
+                        </button>
                     </div>
 
                     <group>
                         <group string="Section Information">
-                            <field name="code"/>
-                            <field name="class_id"/>
-                            <field name="academic_year_id"/>
-                            <field name="class_teacher_id"/>
-                            <field name="active"/>
+                            <field name="code" />
+                            <field name="class_id" />
+                            <field name="academic_year_id" />
+                            <field name="class_teacher_id" />
+                            <field name="active" />
                             <field name="display_name" />
                         </group>
 
                         <group string="Capacity">
-                            <field name="capacity"/>
+                            <field name="capacity" />
                             <field name="capacity_status" />
-                            <field name="student_count" readonly="1"/>
-                            <field name="available_seats" readonly="1"/>
-                            <field name="is_full" readonly="1"/>
+                            <field name="student_count" readonly="1" />
+                            <field name="available_seats" readonly="1" />
+                            <field name="is_full" readonly="1" />
                         </group>
                     </group>
 
@@ -58,10 +74,10 @@
                         <page string="Students">
                             <field name="student_ids">
                                 <list>
-                                    <field name="name"/>
-                                    <field name="admission_number"/>
-                                    <field name="date_of_birth"/>
-                                    <field name="email"/>
+                                    <field name="name" />
+                                    <field name="admission_number" />
+                                    <field name="date_of_birth" />
+                                    <field name="email" />
                                 </list>
                             </field>
                         </page>
@@ -72,20 +88,20 @@
         </field>
     </record>
 
-        <!-- Section Search -->
+    <!-- Section Search -->
     <record id="view_school_section_search" model="ir.ui.view">
         <field name="name">school.section.search</field>
         <field name="model">school.section</field>
         <field name="arch" type="xml">
             <search string="Search Sections">
 
-                <field name="name"/>
-                <field name="code"/>
-                <field name="class_id"/>
-                <field name="academic_year_id"/>
-                <field name="class_teacher_id"/>
+                <field name="name" />
+                <field name="code" />
+                <field name="class_id" />
+                <field name="academic_year_id" />
+                <field name="class_teacher_id" />
 
-                <separator/>
+                <separator />
 
                 <filter
                     name="filter_full"
@@ -105,7 +121,7 @@
                     domain="[('active', '=', True)]"
                 />
 
-                <separator/>
+                <separator />
 
                 <filter
                     name="group_class"
@@ -128,7 +144,6 @@
             </search>
         </field>
     </record>
-
 
 
     <!-- section Action -->

@@ -1,4 +1,4 @@
-from odoo import models, fields, api
+from odoo import api, fields, models
 from odoo.exceptions import ValidationError
 
 
@@ -24,11 +24,15 @@ class SchoolSection(models.Model):
     )
     # Stored so search filters can use it in domains (computed fields need store=True).
     is_full = fields.Boolean(string="Is Full", compute="_compute_is_full", store=True)
+    enrollment_count = fields.Integer(
+        string="Enrollments", compute="_compute_enrollment_count"
+    )
     active = fields.Boolean(string="Active", default=True)
 
     class_id = fields.Many2one(
         "school.class", string="Class", required=True, ondelete="restrict", index=True
     )
+
     display_name = fields.Char(string="Display Name", compute="_compute_display_name")
     capacity_status = fields.Selection(
         [
@@ -61,6 +65,18 @@ class SchoolSection(models.Model):
         "school.enrollment", "section_id", string="Enrollments"
     )
 
+    # Open the enrollments that belong to this section.
+    def action_open_enrollments(self):
+        self.ensure_one()
+        return {
+            "name": "Enrollments",
+            "type": "ir.actions.act_window",
+            "res_model": "school.enrollment",
+            "view_mode": "list,form",
+            "domain": [("section_id", "=", self.id)],
+            "context": {"default_section_id": self.id},
+        }
+
     @api.constrains("capacity", "student_ids", "enrollment_ids")
     def _check_capacity(self):
         for section in self:
@@ -82,6 +98,12 @@ class SchoolSection(models.Model):
     def _compute_is_full(self):
         for section in self:
             section.is_full = section.student_count >= section.capacity
+
+    # compute the total number of enrollments recorded for the section
+    @api.depends("enrollment_ids")
+    def _compute_enrollment_count(self):
+        for section in self:
+            section.enrollment_count = len(section.enrollment_ids)
 
     # compute the number of students in the section based on confirmed enrollments
     @api.depends("enrollment_ids.state")
