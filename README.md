@@ -239,86 +239,17 @@ classDiagram
     school_class "1" --> "*" school_enrollment : grade_id
 ```
 
-### `school.student` fields
 
-| Field | Type | Notes |
+### Models at a glance
+
+| Model | Purpose | Highlights |
 | --- | --- | --- |
-| `name` | Char | Required, indexed |
-| `admission_number` | Char | Required, unique, not copied |
-| `gender` | Selection | Male / Female |
-| `date_of_birth` | Date | Cannot be in the future |
-| `email` / `phone` | Char | Optional contact data |
-| `section_id` | Many2one | Required section (`school.section`), restrict on delete |
-| `age` | Integer | Computed from `date_of_birth` (not stored) |
-| `active` | Boolean | Enables archive/unarchive |
-
-### `school.teacher` fields
-
-| Field | Type | Notes |
-| --- | --- | --- |
-| `name` | Char | Required, indexed |
-| `employee_number` | Char | Required, unique, not copied |
-| `email` / `phone` | Char | Optional contact data |
-| `contact_summary` | Char | Computed & stored from email/phone |
-| `hire_date` | Date | Required, defaults to today, cannot be in the future |
-| `specialization` | Selection | Mathematics, Science, English, Arabic, History, Geography, Computer Science, Other |
-| `employment_type` | Selection | Full Time, Part Time, Contract |
-| `years_of_service` | Integer | Computed from `hire_date` (not stored) |
-| `active` | Boolean | Enables archive/unarchive |
-
-### `school.academic_year` fields
-
-| Field | Type | Notes |
-| --- | --- | --- |
-| `name` | Char | Required, indexed |
-| `code` | Char | Required, unique, indexed, not copied |
-| `date_start` / `date_end` | Date | Required; end must be on or after start |
-| `duration_days` | Integer | Computed from `date_start`/`date_end` (inclusive), not stored |
-| `state` | Selection | `draft` → `open` → `closed`; required, indexed |
-| `is_current` | Boolean | Only one active, open year can be current |
-| `active` | Boolean | Enables archive/unarchive |
-
-### `school.class` fields
-
-| Field | Type | Notes |
-| --- | --- | --- |
-| `name` | Char | Required, indexed |
-| `code` | Char | Required, unique, indexed, not copied |
-| `description` | Text | Optional notes about the grade |
-| `sequence` | Integer | Ordering, defaults to 10 |
-| `section_ids` | One2many | Sections belonging to the grade |
-| `section_count` | Integer | Computed from `section_ids` (not stored) |
-| `active` | Boolean | Enables archive/unarchive |
-
-### `school.section` fields
-
-| Field | Type | Notes |
-| --- | --- | --- |
-| `name` | Char | Required, indexed |
-| `code` | Char | Required, unique, indexed, not copied |
-| `capacity` | Integer | Required, defaults to 30 |
-| `class_id` | Many2one | Required grade (`school.class`), restrict on delete |
-| `academic_year_id` | Many2one | Required academic year, restrict on delete |
-| `class_teacher_id` | Many2one | Optional teacher (`school.teacher`), restrict on delete |
-| `student_ids` | One2many | Students assigned directly to the section (`school.student`) |
-| `enrollment_ids` | One2many | Enrollments recorded for the section (`school.enrollment`) |
-| `student_count` | Integer | Computed from **confirmed** enrollments (not stored) |
-| `available_seats` | Integer | Computed from `capacity` and `student_count` (not stored) |
-| `is_full` | Boolean | Computed and **stored**, so it can be used in search domains |
-| `capacity_status` | Selection | Computed: `available`, `nearly_full` (≥ 90%) or `full` |
-| `active` | Boolean | Enables archive/unarchive |
-
-### `school.enrollment` fields
-
-| Field | Type | Notes |
-| --- | --- | --- |
-| `enrollment_number` | Char | Required, unique, read-only; generated from the `school.enrollment` sequence |
-| `student_id` | Many2one | Required student (`school.student`), restrict on delete |
-| `academic_year_id` | Many2one | Required academic year, restrict on delete |
-| `grade_id` | Many2one | Required grade (`school.class`), restrict on delete |
-| `section_id` | Many2one | Required section, restrict on delete |
-| `state` | Selection | `draft` → `confirmed` → `cancelled`; defaults to `draft` |
-| `message_ids` / activities | Mail | Chatter messages, scheduled activities and tracked changes (via `mail.thread` and `mail.activity.mixin`) |
+| `school.student` | Student registry | Unique admission number, computed age from date of birth, required section, archiving |
+| `school.teacher` | Teacher registry | Unique employee number, computed years of service, stored contact summary, email validation |
+| `school.academic_year` | School years | Draft → open → closed lifecycle, computed duration, no overlapping active years, single current year |
+| `school.class` | Grades | Unique code, ordering sequence, computed section count |
+| `school.section` | Sections of a grade in a year | Capacity with computed student count / available seats / stored `is_full`, optional class teacher |
+| `school.enrollment` | Student placement in a grade & section | Auto-generated number from `school.enrollment` sequence, draft → confirmed → cancelled, duplicate & capacity checks |
 
 ### Enrollment lifecycle
 
