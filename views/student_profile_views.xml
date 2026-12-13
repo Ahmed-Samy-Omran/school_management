@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="view_school_student_form_profile" model="ir.ui.view">
+        <field name="name">school.student.form.profile</field>
+        <field name="model">school.student</field>
+        <field name="inherit_id" ref="school_management.view_school_student_form"/>
+        <field name="arch" type="xml">
+
+            <xpath expr="//sheet" position="inside">
+
+                <notebook>
+
+                    <!-- Personal Details -->
+                    <page string="Personal Details">
+
+                        <group>
+
+                            <group string="Personal Information">
+                                <field name="middle_name"/>
+                                <field name="nationality"/>
+                                <field name="national_id"/>
+                                <field name="blood_group"/>
+                            </group>
+
+                            <group string="Admission Information">
+                                <field name="admission_date"/>
+                                <field name="previous_school"/>
+                            </group>
+
+                        </group>
+
+                    </page>
+
+                    <!-- Address -->
+                    <page string="Address">
+
+                        <group>
+                            <field name="address"/>
+                            <field name="city"/>
+                            <field name="postal_code"/>
+                        </group>
+
+                    </page>
+
+                    <!-- Emergency Contact -->
+                    <page string="Emergency Contact">
+
+                        <group>
+                            <field name="emergency_contact_name"/>
+                            <field name="emergency_contact_phone"/>
+                        </group>
+
+                    </page>
+
+                    <!-- Administrative Notes -->
+                    <page string="Administrative Notes">
+
+                        <field name="notes"/>
+
+                    </page>
+
+                </notebook>
+
+            </xpath>
+
+        </field>
+    </record>
+
+</odoo>

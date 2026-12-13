@@ -17,7 +17,8 @@ The module adds a **School Management** application to Odoo with six
 registries:
 
 - **Students** — registration, personal data, computed age, section assignment
-  and archiving.
+  and archiving, plus an extended profile with national ID, address, emergency
+  contact and admission details.
 - **Teachers** — employment data, specialization, computed years of service,
   contact summary, email validation and section assignments.
 - **Academic Years** — dated school years, computed duration, open/close
@@ -33,6 +34,9 @@ registries:
 | Feature | Description |
 | --- | --- |
 | Student registration | Create, edit and archive student records, assigned to a section |
+| Student profile | Student form adds **Personal Details**, **Address**, **Emergency Contact** and **Administrative Notes** tabs |
+| National ID | `national_id` is whitespace-normalized on create/write and enforced `unique` at database level |
+| Profile validations | Admission date and date of birth cannot be in the future, and admission cannot precede birth |
 | Teacher registration | Create, edit and archive teacher records |
 | Academic year management | Create school years, track duration and lifecycle state |
 | Class (grade) management | Create grades with a unique code, ordering and section list |
@@ -44,7 +48,7 @@ registries:
 | Duplicate prevention | A student cannot have two active (draft or confirmed) enrollments in the same academic year |
 | Enrollment capacity check | An enrollment can only be confirmed when its section still has available seats |
 | Chatter & activities | Enrollments include a chatter, activity scheduling and tracked field changes (via the `mail` module) |
-| Unique identifiers | `unique(admission_number)`, `unique(employee_number)`, `unique(enrollment_number)` and `unique(code)` on years, classes and sections at DB level |
+| Unique identifiers | `unique(admission_number)`, `unique(national_id)`, `unique(employee_number)`, `unique(enrollment_number)` and `unique(code)` on years, classes and sections at DB level |
 | Auto-computed age | Derived from the student's date of birth, always up to date |
 | Auto-computed years of service | Derived from the teacher's hire date |
 | Auto-computed duration | Academic year length in days, derived from its start/end dates |
@@ -69,9 +73,10 @@ flowchart TD
     A --> F["Dependencies<br/>base · mail"]
 
     B --> B1["school.student"]
-    B1 --> B1a["Fields<br/>name, admission_number, gender,<br/>date_of_birth, email, phone,<br/>section_id «required», active"]
+    B1 --> B1a["Fields<br/>name, admission_number, gender,<br/>date_of_birth, email, phone,<br/>section_id «required», active,<br/>middle_name, nationality, national_id,<br/>blood_group, address, city, postal_code,<br/>emergency_contact_name,<br/>emergency_contact_phone,<br/>admission_date, previous_school, notes"]
     B1 --> B1b["Computed<br/>age (_compute_age)"]
-    B1 --> B1c["Constraints<br/>unique(admission_number)<br/>date_of_birth not in future"]
+    B1 --> B1c["Constraints<br/>unique(admission_number)<br/>unique(national_id)<br/>no future dates"]
+    B1 --> B1d["Profile tabs<br/>Personal · Address<br/>Emergency contact · Notes"]
 
     B --> B2["school.teacher"]
     B2 --> B2a["Fields<br/>name, employee_number, email, phone,<br/>hire_date, specialization, employment_type"]
@@ -250,7 +255,7 @@ classDiagram
 
 | Model | Purpose | Highlights |
 | --- | --- | --- |
-| `school.student` | Student registry | Unique admission number, computed age from date of birth, required section, archiving |
+| `school.student` | Student registry | Unique admission number, computed age from date of birth, required section, archiving; profile extension adds national ID (unique, whitespace-normalized), blood group, address, emergency contact and admission/notes with date validation |
 | `school.teacher` | Teacher registry | Unique employee number, computed years of service, stored contact summary, email validation |
 | `school.academic_year` | School years | Draft → open → closed lifecycle, computed duration, no overlapping active years, single current year |
 | `school.class` | Grades | Unique code, ordering sequence, computed section count |
@@ -382,7 +387,8 @@ school_management/
 │   ├── academic_year.py
 │   ├── school_class.py
 │   ├── section.py
-│   └── enrollment.py
+│   ├── enrollment.py
+│   └── student_profile.py
 ├── security/
 │   └── ir.model.access.csv
 ├── data/
@@ -393,7 +399,8 @@ school_management/
 │   ├── academic_year_views.xml
 │   ├── school_class_views.xml
 │   ├── school_section_views.xml
-│   └── enrollment_views.xml
+│   ├── enrollment_views.xml
+│   └── student_profile_views.xml
 ├── .gitignore
 └── README.md
 ```
@@ -480,7 +487,8 @@ graph LR
     F --> F2["✅ Academic year model, views & rules"]
     F2 --> G["✅ Classes & sections"]
     G --> G2["✅ Enrollment workflow"]
-    G2 --> H["⬜ Attendance"]
+    G2 --> G3["✅ Student profile extension"]
+    G3 --> H["⬜ Attendance"]
     H --> I["⬜ Grades & reports"]
 ```
 
@@ -500,6 +508,7 @@ graph LR
 - [x] Enrollment model: auto-numbering, grade/year matching, duplicate prevention and confirm/cancel/reset workflow
 - [x] Enrollment list / form / search views, action and menu
 - [x] Enrollment chatter, activities and field tracking (mail integration)
+- [x] Student profile extension: personal details, address, emergency contact and notes tabs with unique national ID
 - [ ] Attendance
 - [ ] Grades & reports
 
