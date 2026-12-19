@@ -29,6 +29,7 @@
         'views/school_section_views.xml',
         'views/enrollment_views.xml',
         'views/student_profile_views.xml',
+        'views/bulk_enrollment_wizard_views.xml',
         'data/sequence.xml',
     ],
     'application': True,

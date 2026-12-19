@@ -43,6 +43,7 @@ registries:
 | Section management | Create sections linked to a grade, academic year and class teacher |
 | Section enrollment shortcut | Section form shows an **Enrollments** smart button with a count that opens the enrollments filtered to that section |
 | Enrollment management | Create, confirm, cancel and reset school enrollments |
+| Bulk enrollment wizard | From the students list, select several students and create their enrollments in one wizard (academic year, grade and section chosen once) |
 | Enrollment numbering | Auto-generated unique number from the `school.enrollment` sequence (`/ENR/YYYY/0001`) |
 | Enrollment validation | Section must match the selected grade and academic year |
 | Duplicate prevention | A student cannot have two active (draft or confirmed) enrollments in the same academic year |
@@ -106,13 +107,19 @@ flowchart TD
     B6 --> B6c["Actions<br/>action_confirm · action_cancel<br/>action_reset_to_draft"]
     B6 --> B6d["Mail integration<br/>mail.thread · mail.activity.mixin<br/>chatter · activities · tracking"]
 
+    B --> B7["bulk.enrollment.wizard"]
+    B7 --> B7a["Fields<br/>students_ids, academic_year_id,<br/>grade_id, section_id"]
+    B7 --> B7b["Action<br/>action_create_enrollments"]
+    B7 --> B7c["Opened from the students list<br/>Actions ▸ Bulk Enrollment<br/>(selected students pre-filled)"]
+
     C --> C1["Student Views<br/>list · form · search"]
     C --> C2["Teacher Views<br/>list · form · search"]
     C --> C3["Academic Year Views<br/>list · form · search"]
     C --> C4["Class Views<br/>list · form · search"]
     C --> C5["Section Views<br/>list · form · search"]
     C --> C7["Enrollment Views<br/>list · form · search"]
-    C --> C6["Window Actions<br/>action_school_student<br/>action_school_teacher<br/>action_academic_year<br/>action_school_class<br/>action_school_section<br/>action_school_enrollment"]
+    C --> C8["Bulk Enrollment View<br/>wizard form (target: new)"]
+    C --> C6["Window Actions<br/>action_school_student<br/>action_school_teacher<br/>action_academic_year<br/>action_school_class<br/>action_school_section<br/>action_school_enrollment<br/>action_bulk_enrollment_wizard"]
 
     D --> D1["ir.model.access.csv<br/>base.group_user: R/W/C/D"]
 
@@ -240,6 +247,15 @@ classDiagram
         +action_reset_to_draft()
     }
 
+    class bulk_enrollment_wizard {
+        +Many2many students_ids «required»
+        +Many2one academic_year_id «required»
+        +Many2one grade_id «required»
+        +Many2one section_id «required»
+        +default_get()
+        +action_create_enrollments()
+    }
+
     school_class "1" --> "*" school_section : class_id / section_ids
     school_academic_year "1" --> "*" school_section : academic_year_id
     school_teacher "1" --> "*" school_section : class_teacher_id
@@ -248,6 +264,8 @@ classDiagram
     school_student "1" --> "*" school_enrollment : student_id
     school_academic_year "1" --> "*" school_enrollment : academic_year_id
     school_class "1" --> "*" school_enrollment : grade_id
+    bulk_enrollment_wizard "*" --> "*" school_student : students_ids
+    bulk_enrollment_wizard ..> school_enrollment : creates
 ```
 
 
@@ -261,6 +279,7 @@ classDiagram
 | `school.class` | Grades | Unique code, ordering sequence, computed section count |
 | `school.section` | Sections of a grade in a year | Capacity with computed student count / available seats / stored `is_full`, optional class teacher, enrollment count smart button |
 | `school.enrollment` | Student placement in a grade & section | Auto-generated number from `school.enrollment` sequence, draft → confirmed → cancelled, duplicate & capacity checks |
+| `bulk.enrollment.wizard` | Transient wizard to enroll many students at once | Opened from the students list with the selection pre-filled, creates one draft enrollment per student with the chosen year, grade and section |
 
 ### Enrollment lifecycle
 
@@ -289,6 +308,10 @@ flowchart TD
   not full (`available_seats > 0`).
 - The enrollment number, student, academic year, section and status are tracked,
   and state changes are logged in the enrollment chatter.
+- The **Bulk Enrollment** wizard creates draft enrollments for many students in
+  one transaction: the same grade/section/year and duplicate constraints apply,
+  so one invalid student rolls back the whole batch. Capacity and year-state
+  checks still run when each enrollment is confirmed.
 
 ### Academic year lifecycle
 
@@ -393,6 +416,9 @@ school_management/
 │   └── ir.model.access.csv
 ├── data/
 │   └── sequence.xml
+├── wizard/
+│   ├── __init__.py
+│   └── bulk_enrollment_wizard.py
 ├── views/
 │   ├── student_views.xml
 │   ├── teacher_views.xml
@@ -400,7 +426,8 @@ school_management/
 │   ├── school_class_views.xml
 │   ├── school_section_views.xml
 │   ├── enrollment_views.xml
-│   └── student_profile_views.xml
+│   ├── student_profile_views.xml
+│   └── bulk_enrollment_wizard_views.xml
 ├── .gitignore
 └── README.md
 ```
@@ -467,7 +494,11 @@ Sections list with capacity, student count, and available seats.
    capacity), **Cancel Enrollment** to cancel it, or **Reset to Draft** to try
    again. Use the chatter below the form to log notes, schedule activities and
    follow tracked field changes.
-8. Use the search bar to filter **Active / Archived** and **Full Sections /
+8. **Bulk enrollment**: in the **Students** list, tick several students, then
+   **Actions → Bulk Enrollment**. The wizard is pre-filled with the selection;
+   choose the academic year, grade and section once and click
+   **Create Enrollments** to create one draft enrollment per student.
+9. Use the search bar to filter **Active / Archived** and **Full Sections /
    Sections With Seats**, filter academic years by state or current year,
    filter enrollments by status, filter teachers by employment type or
    specialization, and group by grade, academic year, class teacher, gender,
@@ -487,7 +518,8 @@ graph LR
     F --> F2["✅ Academic year model, views & rules"]
     F2 --> G["✅ Classes & sections"]
     G --> G2["✅ Enrollment workflow"]
-    G2 --> G3["✅ Student profile extension"]
+    G2 --> G4["✅ Bulk enrollment wizard"]
+    G4 --> G3["✅ Student profile extension"]
     G3 --> H["⬜ Attendance"]
     H --> I["⬜ Grades & reports"]
 ```
@@ -508,6 +540,7 @@ graph LR
 - [x] Enrollment model: auto-numbering, grade/year matching, duplicate prevention and confirm/cancel/reset workflow
 - [x] Enrollment list / form / search views, action and menu
 - [x] Enrollment chatter, activities and field tracking (mail integration)
+- [x] Bulk enrollment wizard from the students list (selection pre-filled, one draft enrollment per student)
 - [x] Student profile extension: personal details, address, emergency contact and notes tabs with unique national ID
 - [ ] Attendance
 - [ ] Grades & reports

@@ -1,0 +1,40 @@
+<odoo>
+    <!-- Wizard Form View -->
+    <record id="view_bulk_enrollment_wizard_form" model="ir.ui.view">
+        <field name="name">bulk.enrollment.wizard.form</field>
+        <field name="model">bulk.enrollment.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Bulk Enrollment">
+
+                <group>
+                    <field name="students_ids"
+                        widget="many2many_tags" />
+                </group>
+
+                <group string="Enrollment Information">
+                    <field name="academic_year_id" />
+                    <field name="grade_id" />
+                    <field name="section_id" />
+                </group>
+
+                <footer>
+                    <button string="Create Enrollments" type="object"
+                        name="action_create_enrollments" class="btn-primary" />
+                    <button string="Cancel" class="btn-secondary" special="cancel" />
+                </footer>
+            </form>
+        </field>
+    </record>
+    
+    <!-- Window Action -->
+    <record id="action_bulk_enrollment_wizard" model="ir.actions.act_window">
+        <field name="name">Bulk Enrollment</field>
+        <field name="res_model">bulk.enrollment.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+        <field name="binding_model_id" ref="model_school_student" />
+        <field name="binding_view_types">list</field>
+        <field name="binding_type">action</field>
+    </record>
+
+</odoo>
