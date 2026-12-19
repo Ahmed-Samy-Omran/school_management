@@ -35,6 +35,7 @@
                     <group>
                         <group string="Student Information">
                             <field name="admission_number" />
+                            <field name="section_id" />
                             <field name="date_of_birth" />
                             <field name="age" readonly="1" />
                             <field name="gender" />
