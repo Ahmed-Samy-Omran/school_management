@@ -60,6 +60,7 @@ registries:
 | Current year rule | Only one active academic year can be marked as current |
 | Search & filters | Name / number / email / code search, active/full filters, enrollment status filters and grouping by class, year, teacher or enrollment state |
 | Multi-user access | Access rights defined for internal users |
+| Student JSON API | `GET /v1/api/students` lists all students and `GET /v1/api/students/<id>` returns one student, both as JSON with the section flattened to id + name |
 
 ---
 
@@ -72,6 +73,9 @@ flowchart TD
     A --> D["Security"]
     A --> E["Menus"]
     A --> F["Dependencies<br/>base · mail"]
+    A --> G["Controllers"]
+
+    G --> G1["Student JSON API<br/>GET /v1/api/students<br/>GET /v1/api/students/&lt;id&gt;"]
 
     B --> B1["school.student"]
     B1 --> B1a["Fields<br/>name, admission_number, gender,<br/>date_of_birth, email, phone,<br/>section_id «required», active,<br/>middle_name, nationality, national_id,<br/>blood_group, address, city, postal_code,<br/>emergency_contact_name,<br/>emergency_contact_phone,<br/>admission_date, previous_school, notes"]
@@ -419,6 +423,9 @@ school_management/
 ├── wizard/
 │   ├── __init__.py
 │   └── bulk_enrollment_wizard.py
+├── controllers/
+│   ├── __init__.py
+│   └── student.py
 ├── views/
 │   ├── student_views.xml
 │   ├── teacher_views.xml
@@ -506,6 +513,51 @@ Sections list with capacity, student count, and available seats.
 
 ---
 
+## 🌐 Student JSON API
+
+Two read-only JSON endpoints are exposed by `controllers/student.py`. They use
+`auth="user"`, so the caller must be logged in (session cookie) or use an API
+key, and the response respects the access rights of that user.
+
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| `GET` | `/v1/api/students` | List all students |
+| `GET` | `/v1/api/students/<id>` | One student, or `404` with `{"error": "Student not found"}` |
+
+Each student is returned with `name`, `admission_number`, `gender`,
+`date_of_birth`, `email`, `phone`, `age`, `active`, and the section flattened to
+`section_id` (the id) and `section_name`.
+
+```bash
+curl -c cookies.txt -b cookies.txt \
+    "http://localhost:8069/v1/api/students"
+```
+
+Example response (list, shortened):
+
+```json
+[
+  {
+    "id": 1,
+    "name": "Omar Hassan",
+    "admission_number": "ADM-001",
+    "gender": "male",
+    "date_of_birth": "2010-05-14",
+    "email": "omar@example.com",
+    "phone": "+20 100 000 0000",
+    "age": 15,
+    "section_id": 1,
+    "section_name": "Grade 8 - A",
+    "active": true
+  }
+]
+```
+
+`read()` also returns each record's `id`, even though it is not listed in the
+requested fields.
+
+---
+
 ## 🗺️ Roadmap
 
 ```mermaid
@@ -520,7 +572,8 @@ graph LR
     G --> G2["✅ Enrollment workflow"]
     G2 --> G4["✅ Bulk enrollment wizard"]
     G4 --> G3["✅ Student profile extension"]
-    G3 --> H["⬜ Attendance"]
+    G3 --> G5["✅ Student JSON API"]
+    G5 --> H["⬜ Attendance"]
     H --> I["⬜ Grades & reports"]
 ```
 
@@ -542,6 +595,7 @@ graph LR
 - [x] Enrollment chatter, activities and field tracking (mail integration)
 - [x] Bulk enrollment wizard from the students list (selection pre-filled, one draft enrollment per student)
 - [x] Student profile extension: personal details, address, emergency contact and notes tabs with unique national ID
+- [x] Student JSON API: list and detail endpoints (`/v1/api/students`)
 - [ ] Attendance
 - [ ] Grades & reports
 
