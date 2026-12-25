@@ -60,7 +60,7 @@ registries:
 | Current year rule | Only one active academic year can be marked as current |
 | Search & filters | Name / number / email / code search, active/full filters, enrollment status filters and grouping by class, year, teacher or enrollment state |
 | Multi-user access | Access rights defined for internal users |
-| Student JSON API | CRUD endpoints under `/v1/api/students`: `GET` list/detail, `POST` create, `PUT` update and `DELETE` delete, with the section flattened to id + name |
+| Student JSON API | CRUD endpoints under `/v1/api/students`: `GET` list/detail, `POST` create, `PUT` update and `DELETE` delete, with the section flattened to id + name and a unified `{success, data, error, message}` envelope |
 
 ---
 
@@ -524,7 +524,7 @@ before exposing the module in production.
 | Method | Endpoint | Description | Success |
 | --- | --- | --- | --- |
 | `GET` | `/v1/api/students` | List all students | `200` |
-| `GET` | `/v1/api/students/<id>` | One student, or `404` with `{"error": "Student not found"}` | `200` |
+| `GET` | `/v1/api/students/<id>` | One student (`404` when missing) | `200` |
 | `POST` | `/v1/api/students` | Create a student | `201` |
 | `PUT` | `/v1/api/students/<id>` | Update a student (full payload) | `200` |
 | `DELETE` | `/v1/api/students/<id>` | Delete a student | `200` |
@@ -533,6 +533,26 @@ Each student is returned with `name`, `admission_number`, `gender`,
 `date_of_birth`, `email`, `phone`, `age`, `active`, and the section flattened to
 `section_id` (the id) and `section_name`. `read()` also returns each record's
 `id`, even though it is not listed in the requested fields.
+
+### Response envelope
+
+Every response uses the same JSON envelope, produced by `_success_response()`
+and `_error_response()`:
+
+```json
+{
+  "success": true,
+  "data": {},
+  "error": null,
+  "message": "Students retrieved successfully."
+}
+```
+
+- `success` — `true` for `2xx`, `false` for the error responses below.
+- `data` — the student object, list of students, or `null` for errors and delete.
+- `error` — `null` on success, otherwise `{"message": "...", "details": ...}`;
+  `details` carries extra context such as `{"fields": [...]}` for unknown fields.
+- `message` — human-readable outcome message (`null` on errors).
 
 ### Request fields
 
@@ -545,7 +565,8 @@ Each student is returned with `name`, `admission_number`, `gender`,
 | `email` | string | No | Must be a string when provided |
 | `phone` | string | No | Must be a string when provided |
 
-- Unknown fields are rejected with `400` and a `fields` list.
+- Unknown fields are rejected with `400`; the rejected names are in
+  `error.details.fields`.
 - Both `POST` and `PUT` expect the full payload: `name`, `admission_number`
   and `section_id` are required on update as well.
 - `date_of_birth`, `age` and `active` are read-only through this API.
@@ -594,27 +615,51 @@ curl -c cookies.txt -b cookies.txt -X DELETE \
 Example response (list, shortened):
 
 ```json
-[
-  {
-    "id": 1,
-    "name": "Omar Hassan",
-    "admission_number": "ADM-001",
-    "gender": "male",
-    "date_of_birth": "2010-05-14",
-    "email": "omar@example.com",
-    "phone": "+20 100 000 0000",
-    "age": 15,
-    "section_id": 1,
-    "section_name": "Grade 8 - A",
-    "active": true
-  }
-]
+{
+  "success": true,
+  "data": [
+    {
+      "id": 1,
+      "name": "Omar Hassan",
+      "admission_number": "ADM-001",
+      "gender": "male",
+      "date_of_birth": "2010-05-14",
+      "email": "omar@example.com",
+      "phone": "+20 100 000 0000",
+      "age": 15,
+      "section_id": 1,
+      "section_name": "Grade 8 - A",
+      "active": true
+    }
+  ],
+  "error": null,
+  "message": "Students retrieved successfully."
+}
 ```
 
 Delete success response:
 
 ```json
-{"message": "Student deleted successfully."}
+{
+  "success": true,
+  "data": null,
+  "error": null,
+  "message": "Student deleted successfully."
+}
+```
+
+Error response example (`404`):
+
+```json
+{
+  "success": false,
+  "data": null,
+  "error": {
+    "message": "Student not found",
+    "details": null
+  },
+  "message": null
+}
 ```
 
 ---
