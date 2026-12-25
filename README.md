@@ -60,7 +60,7 @@ registries:
 | Current year rule | Only one active academic year can be marked as current |
 | Search & filters | Name / number / email / code search, active/full filters, enrollment status filters and grouping by class, year, teacher or enrollment state |
 | Multi-user access | Access rights defined for internal users |
-| Student JSON API | `GET /v1/api/students` lists all students and `GET /v1/api/students/<id>` returns one student, both as JSON with the section flattened to id + name |
+| Student JSON API | CRUD endpoints under `/v1/api/students`: `GET` list/detail, `POST` create, `PUT` update and `DELETE` delete, with the section flattened to id + name |
 
 ---
 
@@ -75,7 +75,7 @@ flowchart TD
     A --> F["Dependencies<br/>base · mail"]
     A --> G["Controllers"]
 
-    G --> G1["Student JSON API<br/>GET /v1/api/students<br/>GET /v1/api/students/&lt;id&gt;"]
+    G --> G1["Student JSON API<br/>/v1/api/students<br/>GET · POST · PUT · DELETE"]
 
     B --> B1["school.student"]
     B1 --> B1a["Fields<br/>name, admission_number, gender,<br/>date_of_birth, email, phone,<br/>section_id «required», active,<br/>middle_name, nationality, national_id,<br/>blood_group, address, city, postal_code,<br/>emergency_contact_name,<br/>emergency_contact_phone,<br/>admission_date, previous_school, notes"]
@@ -515,22 +515,80 @@ Sections list with capacity, student count, and available seats.
 
 ## 🌐 Student JSON API
 
-Two read-only JSON endpoints are exposed by `controllers/student.py`. They use
-`auth="user"`, so the caller must be logged in (session cookie) or use an API
-key, and the response respects the access rights of that user.
+A JSON CRUD API for students is exposed by `controllers/student.py`. All
+endpoints use `auth="user"`, so the caller must be logged in (session cookie) or
+use an API key, and responses respect the access rights of that user. Write
+endpoints currently use `csrf=False` for easy Postman testing — review this
+before exposing the module in production.
 
-| Method | Endpoint | Description |
-| --- | --- | --- |
-| `GET` | `/v1/api/students` | List all students |
-| `GET` | `/v1/api/students/<id>` | One student, or `404` with `{"error": "Student not found"}` |
+| Method | Endpoint | Description | Success |
+| --- | --- | --- | --- |
+| `GET` | `/v1/api/students` | List all students | `200` |
+| `GET` | `/v1/api/students/<id>` | One student, or `404` with `{"error": "Student not found"}` | `200` |
+| `POST` | `/v1/api/students` | Create a student | `201` |
+| `PUT` | `/v1/api/students/<id>` | Update a student (full payload) | `200` |
+| `DELETE` | `/v1/api/students/<id>` | Delete a student | `200` |
 
 Each student is returned with `name`, `admission_number`, `gender`,
 `date_of_birth`, `email`, `phone`, `age`, `active`, and the section flattened to
-`section_id` (the id) and `section_name`.
+`section_id` (the id) and `section_name`. `read()` also returns each record's
+`id`, even though it is not listed in the requested fields.
+
+### Request fields
+
+| Field | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `name` | string | Yes | Non-empty after trimming |
+| `admission_number` | string | Yes | Non-empty, unique (duplicate returns `409`) |
+| `section_id` | integer | Yes | Must reference an existing `school.section` |
+| `gender` | string | No | `male` or `female` |
+| `email` | string | No | Must be a string when provided |
+| `phone` | string | No | Must be a string when provided |
+
+- Unknown fields are rejected with `400` and a `fields` list.
+- Both `POST` and `PUT` expect the full payload: `name`, `admission_number`
+  and `section_id` are required on update as well.
+- `date_of_birth`, `age` and `active` are read-only through this API.
+
+### Error responses
+
+| Status | When |
+| --- | --- |
+| `400` | Invalid JSON body, unknown fields, missing/invalid field values, non-existent `section_id`, or a model validation error |
+| `403` | The user lacks access rights for the operation |
+| `404` | Student `<id>` does not exist |
+| `409` | Duplicate `admission_number`, or the student is still linked to other records on delete |
+
+### Examples
 
 ```bash
+# List students
 curl -c cookies.txt -b cookies.txt \
     "http://localhost:8069/v1/api/students"
+
+# Show one student
+curl -c cookies.txt -b cookies.txt \
+    "http://localhost:8069/v1/api/students/1"
+
+# Create a student
+curl -c cookies.txt -b cookies.txt -X POST \
+    -H "Content-Type: application/json" \
+    -d '{"name": "Omar Hassan", "admission_number": "ADM-001",
+         "gender": "male", "email": "omar@example.com",
+         "phone": "+20 100 000 0000", "section_id": 1}' \
+    "http://localhost:8069/v1/api/students"
+
+# Update a student
+curl -c cookies.txt -b cookies.txt -X PUT \
+    -H "Content-Type: application/json" \
+    -d '{"name": "Omar Hassan", "admission_number": "ADM-001",
+         "gender": "male", "email": "omar@example.com",
+         "phone": "+20 100 000 0001", "section_id": 1}' \
+    "http://localhost:8069/v1/api/students/1"
+
+# Delete a student
+curl -c cookies.txt -b cookies.txt -X DELETE \
+    "http://localhost:8069/v1/api/students/1"
 ```
 
 Example response (list, shortened):
@@ -553,8 +611,11 @@ Example response (list, shortened):
 ]
 ```
 
-`read()` also returns each record's `id`, even though it is not listed in the
-requested fields.
+Delete success response:
+
+```json
+{"message": "Student deleted successfully."}
+```
 
 ---
 
@@ -595,7 +656,7 @@ graph LR
 - [x] Enrollment chatter, activities and field tracking (mail integration)
 - [x] Bulk enrollment wizard from the students list (selection pre-filled, one draft enrollment per student)
 - [x] Student profile extension: personal details, address, emergency contact and notes tabs with unique national ID
-- [x] Student JSON API: list and detail endpoints (`/v1/api/students`)
+- [x] Student JSON API: CRUD endpoints (`GET`, `POST`, `PUT`, `DELETE` under `/v1/api/students`)
 - [ ] Attendance
 - [ ] Grades & reports
 
