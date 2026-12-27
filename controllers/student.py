@@ -1,3 +1,4 @@
+
 from psycopg2 import IntegrityError
 
 from odoo import http
@@ -6,6 +7,7 @@ from odoo.http import request
 
 
 class SchoolStudentAPI(http.Controller):
+    MAX_PAGE_SIZE = 100
     # ==================================================
     # GET ALL STUDENTS
     # ==================================================
@@ -18,8 +20,36 @@ class SchoolStudentAPI(http.Controller):
     )
     def get_students(self):
 
-        # Search for all students
-        students = request.env["school.student"].search([])
+        # 1. Read Query Parameters
+        try:
+            limit = int(request.httprequest.args.get("limit", 10))
+            offset = int(request.httprequest.args.get("offset", 0))
+        except ValueError:
+            return self._error_response(
+                error="Invalid limit or offset value. They must be integers.",
+                status=400,
+            )
+
+        # 2. Validate Parameters
+        if limit <= 0 or offset < 0:
+            return self._error_response(
+                error="limit must be greater than zero and offset must be non-negative.",
+                status=400,
+            )
+        if limit > self.MAX_PAGE_SIZE:
+            return self._error_response(
+                error=f"Limit cannot exceed {self.MAX_PAGE_SIZE}.",
+                status=400,
+            )
+        # 3. Count Total Students
+        total_students = request.env["school.student"].search_count([])
+
+        # 4. Search for all students
+        students = request.env["school.student"].search(
+            [], limit=limit, offset=offset, order="id asc",
+        )
+
+        has_more = offset + limit < total_students
 
         # Read the required fields
         students_data = students.read(
@@ -50,6 +80,13 @@ class SchoolStudentAPI(http.Controller):
         # Return all students as JSON
         return self._success_response(
             data=students_data,
+            pagination={
+                "limit": limit,
+                "offset": offset,
+                "total": total_students,
+                "count": len(students_data),
+                "has_more": has_more,
+            },
             message="Students retrieved successfully.",
             status=200,
         )
@@ -72,7 +109,7 @@ class SchoolStudentAPI(http.Controller):
         # Check whether the student exists
         if not student.exists():
             return self._error_response(
-                error='Student not found',
+                error="Student not found",
                 status=404,
             )
 
@@ -106,6 +143,7 @@ class SchoolStudentAPI(http.Controller):
             data=student_data,
             message="Student retrieved successfully.",
             status=200,
+            pagination=None,
         )
 
     # ==================================================
@@ -134,7 +172,7 @@ class SchoolStudentAPI(http.Controller):
         # Ensure the request body is a JSON object (Python Dictionary)
         if not isinstance(data, dict):
             return self._error_response(
-                error='Invalid request body. Expected a JSON object.',
+                error="Invalid request body. Expected a JSON object.",
                 status=400,
             )
 
@@ -157,7 +195,7 @@ class SchoolStudentAPI(http.Controller):
 
         if unknown_fields:
             return self._error_response(
-                error='Unknown fields in request body.',
+                error="Unknown fields in request body.",
                 status=400,
                 details={"fields": sorted(unknown_fields)},
             )
@@ -201,7 +239,7 @@ class SchoolStudentAPI(http.Controller):
             # Ensure gender is a string
             if not isinstance(gender, str):
                 return self._error_response(
-                    error='Gender must be a string.',
+                    error="Gender must be a string.",
                     status=400,
                 )
 
@@ -221,14 +259,14 @@ class SchoolStudentAPI(http.Controller):
         # Email must be a string if provided
         if email is not None and not isinstance(email, str):
             return self._error_response(
-                error='Email must be a string.',
+                error="Email must be a string.",
                 status=400,
             )
 
         # Phone must be a string if provided
         if phone is not None and not isinstance(phone, str):
             return self._error_response(
-                error='Phone must be a string.',
+                error="Phone must be a string.",
                 status=400,
             )
 
@@ -251,7 +289,7 @@ class SchoolStudentAPI(http.Controller):
 
         if not section.exists():
             return self._error_response(
-                error='The specified section_id does not exist.',
+                error="The specified section_id does not exist.",
                 status=400,
             )
 
@@ -285,7 +323,7 @@ class SchoolStudentAPI(http.Controller):
 
         except AccessError:
             return self._error_response(
-                error='You do not have permission to create students.',
+                error="You do not have permission to create students.",
                 status=403,
             )
 
@@ -296,7 +334,7 @@ class SchoolStudentAPI(http.Controller):
             )
         except IntegrityError:
             return self._error_response(
-                error='The admission number already exists.',
+                error="The admission number already exists.",
                 status=409,
             )
 
@@ -339,6 +377,7 @@ class SchoolStudentAPI(http.Controller):
             data=student_data,
             message="Student created successfully.",
             status=201,
+            pagination=None,
         )
 
     # ==================================================
@@ -366,7 +405,7 @@ class SchoolStudentAPI(http.Controller):
 
         if not student.exists():
             return self._error_response(
-                error='Student not found',
+                error="Student not found",
                 status=404,
             )
 
@@ -382,7 +421,7 @@ class SchoolStudentAPI(http.Controller):
 
         if not isinstance(data, dict):
             return self._error_response(
-                error='Invalid request body. Expected a JSON object.',
+                error="Invalid request body. Expected a JSON object.",
                 status=400,
             )
 
@@ -403,7 +442,7 @@ class SchoolStudentAPI(http.Controller):
 
         if unknown_fields:
             return self._error_response(
-                error='Unknown fields in request body.',
+                error="Unknown fields in request body.",
                 status=400,
                 details={"fields": sorted(unknown_fields)},
             )
@@ -453,7 +492,7 @@ class SchoolStudentAPI(http.Controller):
 
         if not section.exists():
             return self._error_response(
-                error='The specified section_id does not exist.',
+                error="The specified section_id does not exist.",
                 status=400,
             )
 
@@ -466,7 +505,7 @@ class SchoolStudentAPI(http.Controller):
         if gender is not None:
             if not isinstance(gender, str):
                 return self._error_response(
-                    error='Gender must be a string.',
+                    error="Gender must be a string.",
                     status=400,
                 )
 
@@ -484,13 +523,13 @@ class SchoolStudentAPI(http.Controller):
 
         if email is not None and not isinstance(email, str):
             return self._error_response(
-                error='Email must be a string.',
+                error="Email must be a string.",
                 status=400,
             )
 
         if phone is not None and not isinstance(phone, str):
             return self._error_response(
-                error='Phone must be a string.',
+                error="Phone must be a string.",
                 status=400,
             )
 
@@ -517,7 +556,7 @@ class SchoolStudentAPI(http.Controller):
 
         except IntegrityError:
             return self._error_response(
-                error='The admission number already exists.',
+                error="The admission number already exists.",
                 status=409,
             )
 
@@ -529,7 +568,7 @@ class SchoolStudentAPI(http.Controller):
 
         except AccessError:
             return self._error_response(
-                error='You do not have permission to update students.',
+                error="You do not have permission to update students.",
                 status=403,
             )
 
@@ -578,6 +617,7 @@ class SchoolStudentAPI(http.Controller):
             data=student_data,
             message="Student updated successfully.",
             status=200,
+            pagination=None,
         )
 
     @http.route(
@@ -595,7 +635,7 @@ class SchoolStudentAPI(http.Controller):
         # 2. Validate Student Existence
         if not student.exists():
             return self._error_response(
-                error='Student not found',
+                error="Student not found",
                 status=404,
             )
 
@@ -606,7 +646,7 @@ class SchoolStudentAPI(http.Controller):
 
         except AccessError:
             return self._error_response(
-                error='You do not have permission to delete this student.',
+                error="You do not have permission to delete this student.",
                 status=403,
             )
 
@@ -618,7 +658,7 @@ class SchoolStudentAPI(http.Controller):
 
         except IntegrityError:
             return self._error_response(
-                error='Cannot delete this student because it is linked to other records.',
+                error="Cannot delete this student because it is linked to other records.",
                 status=409,
             )
 
@@ -627,15 +667,17 @@ class SchoolStudentAPI(http.Controller):
             data=None,
             message="Student deleted successfully.",
             status=200,
+            pagination=None,
         )
 
-    def _success_response(self, data=None, message=None, status=200):
+    def _success_response(self, data=None, message=None, status=200, pagination=None):
         return request.make_json_response(
             {
                 "success": True,
                 "data": data,
                 "error": None,
                 "message": message,
+                "pagination": pagination,
             },
             status=status,
         )

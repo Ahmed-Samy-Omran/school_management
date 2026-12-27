@@ -523,7 +523,7 @@ before exposing the module in production.
 
 | Method | Endpoint | Description | Success |
 | --- | --- | --- | --- |
-| `GET` | `/v1/api/students` | List all students | `200` |
+| `GET` | `/v1/api/students` | List students with `limit` / `offset` pagination | `200` |
 | `GET` | `/v1/api/students/<id>` | One student (`404` when missing) | `200` |
 | `POST` | `/v1/api/students` | Create a student | `201` |
 | `PUT` | `/v1/api/students/<id>` | Update a student (full payload) | `200` |
@@ -544,7 +544,8 @@ and `_error_response()`:
   "success": true,
   "data": {},
   "error": null,
-  "message": "Students retrieved successfully."
+  "message": "Students retrieved successfully.",
+  "pagination": null
 }
 ```
 
@@ -553,6 +554,33 @@ and `_error_response()`:
 - `error` — `null` on success, otherwise `{"message": "...", "details": ...}`;
   `details` carries extra context such as `{"fields": [...]}` for unknown fields.
 - `message` — human-readable outcome message (`null` on errors).
+- `pagination` — pagination metadata on `GET /v1/api/students`, `null` on all
+  other responses and on errors.
+
+### List pagination
+
+`GET /v1/api/students` accepts two optional integer query parameters:
+
+| Parameter | Default | Rules |
+| --- | --- | --- |
+| `limit` | `10` | Must be `> 0` and `<= 100` (`MAX_PAGE_SIZE`) |
+| `offset` | `0` | Must be `>= 0` |
+
+Results are ordered by `id asc`. The `pagination` object contains:
+
+```json
+{
+  "limit": 10,
+  "offset": 0,
+  "total": 27,
+  "count": 10,
+  "has_more": true
+}
+```
+
+`total` is the number of students in the database, `count` is the number of
+records in this page, and `has_more` reports whether another page exists.
+Non-integer or out-of-range values return `400`.
 
 ### Request fields
 
@@ -575,7 +603,7 @@ and `_error_response()`:
 
 | Status | When |
 | --- | --- |
-| `400` | Invalid JSON body, unknown fields, missing/invalid field values, non-existent `section_id`, or a model validation error |
+| `400` | Invalid JSON body, unknown fields, missing/invalid field values, non-existent `section_id`, invalid `limit`/`offset`, or a model validation error |
 | `403` | The user lacks access rights for the operation |
 | `404` | Student `<id>` does not exist |
 | `409` | Duplicate `admission_number`, or the student is still linked to other records on delete |
@@ -585,11 +613,11 @@ and `_error_response()`:
 ```bash
 # List students
 curl -c cookies.txt -b cookies.txt \
-    "http://localhost:8069/v1/api/students"
+    "http://localhost:8070/v1/api/students"
 
 # Show one student
 curl -c cookies.txt -b cookies.txt \
-    "http://localhost:8069/v1/api/students/1"
+    "http://localhost:8070/v1/api/students/1"
 
 # Create a student
 curl -c cookies.txt -b cookies.txt -X POST \
@@ -597,7 +625,7 @@ curl -c cookies.txt -b cookies.txt -X POST \
     -d '{"name": "Omar Hassan", "admission_number": "ADM-001",
          "gender": "male", "email": "omar@example.com",
          "phone": "+20 100 000 0000", "section_id": 1}' \
-    "http://localhost:8069/v1/api/students"
+    "http://localhost:8070/v1/api/students"
 
 # Update a student
 curl -c cookies.txt -b cookies.txt -X PUT \
@@ -605,11 +633,11 @@ curl -c cookies.txt -b cookies.txt -X PUT \
     -d '{"name": "Omar Hassan", "admission_number": "ADM-001",
          "gender": "male", "email": "omar@example.com",
          "phone": "+20 100 000 0001", "section_id": 1}' \
-    "http://localhost:8069/v1/api/students/1"
+    "http://localhost:8070/v1/api/students/1"
 
 # Delete a student
 curl -c cookies.txt -b cookies.txt -X DELETE \
-    "http://localhost:8069/v1/api/students/1"
+    "http://localhost:8070/v1/api/students/1"
 ```
 
 Example response (list, shortened):
@@ -633,7 +661,14 @@ Example response (list, shortened):
     }
   ],
   "error": null,
-  "message": "Students retrieved successfully."
+  "message": "Students retrieved successfully.",
+  "pagination": {
+    "limit": 10,
+    "offset": 0,
+    "total": 1,
+    "count": 1,
+    "has_more": false
+  }
 }
 ```
 
@@ -644,7 +679,8 @@ Delete success response:
   "success": true,
   "data": null,
   "error": null,
-  "message": "Student deleted successfully."
+  "message": "Student deleted successfully.",
+  "pagination": null
 }
 ```
 
@@ -658,7 +694,8 @@ Error response example (`404`):
     "message": "Student not found",
     "details": null
   },
-  "message": null
+  "message": null,
+  "pagination": null
 }
 ```
 
