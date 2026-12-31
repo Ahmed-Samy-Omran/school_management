@@ -60,7 +60,7 @@ registries:
 | Current year rule | Only one active academic year can be marked as current |
 | Search & filters | Name / number / email / code search, active/full filters, enrollment status filters and grouping by class, year, teacher or enrollment state |
 | Multi-user access | Access rights defined for internal users |
-| Student JSON API | CRUD endpoints under `/v1/api/students`: `GET` list/detail, `POST` create, `PUT` update and `DELETE` delete, with the section flattened to id + name and a unified `{success, data, error, message}` envelope |
+| Student JSON API | CRUD endpoints under `/v1/api/students`: `GET` list/detail (with `search`, `gender`, `limit` and `offset`), `POST` create, `PUT` update and `DELETE` delete, with the section flattened to id + name, CORS support for local frontend development and a unified `{success, data, error, message}` envelope |
 
 ---
 
@@ -75,7 +75,7 @@ flowchart TD
     A --> F["Dependencies<br/>base · mail"]
     A --> G["Controllers"]
 
-    G --> G1["Student JSON API<br/>/v1/api/students<br/>GET · POST · PUT · DELETE"]
+    G --> G1["Student JSON API<br/>/v1/api/students<br/>GET · POST · PUT · DELETE<br/>search · gender · CORS"]
 
     B --> B1["school.student"]
     B1 --> B1a["Fields<br/>name, admission_number, gender,<br/>date_of_birth, email, phone,<br/>section_id «required», active,<br/>middle_name, nationality, national_id,<br/>blood_group, address, city, postal_code,<br/>emergency_contact_name,<br/>emergency_contact_phone,<br/>admission_date, previous_school, notes"]
@@ -518,12 +518,18 @@ Sections list with capacity, student count, and available seats.
 A JSON CRUD API for students is exposed by `controllers/student.py`. All
 endpoints use `auth="user"`, so the caller must be logged in (session cookie) or
 use an API key, and responses respect the access rights of that user. Write
-endpoints currently use `csrf=False` for easy Postman testing — review this
+endpoints currently use `csrf=False` for easy local testing — review this
 before exposing the module in production.
+
+The routes allow requests from `http://localhost:5500` (for local frontend
+development). `models/ir_http.py` extends `ir.http._pre_dispatch` to add
+`Access-Control-Allow-Credentials: true` when the request `Origin` matches the
+route's `cors` value, so browsers can send the Odoo session cookie. Change or
+remove the `cors` option on the routes before deploying to production.
 
 | Method | Endpoint | Description | Success |
 | --- | --- | --- | --- |
-| `GET` | `/v1/api/students` | List students with `limit` / `offset` pagination | `200` |
+| `GET` | `/v1/api/students` | List students with `search` / `gender` filters and `limit` / `offset` pagination | `200` |
 | `GET` | `/v1/api/students/<id>` | One student (`404` when missing) | `200` |
 | `POST` | `/v1/api/students` | Create a student | `201` |
 | `PUT` | `/v1/api/students/<id>` | Update a student (full payload) | `200` |
@@ -557,14 +563,19 @@ and `_error_response()`:
 - `pagination` — pagination metadata on `GET /v1/api/students`, `null` on all
   other responses and on errors.
 
-### List pagination
+### List filtering and pagination
 
-`GET /v1/api/students` accepts two optional integer query parameters:
+`GET /v1/api/students` accepts four optional query parameters:
 
 | Parameter | Default | Rules |
 | --- | --- | --- |
 | `limit` | `10` | Must be `> 0` and `<= 100` (`MAX_PAGE_SIZE`) |
 | `offset` | `0` | Must be `>= 0` |
+| `search` | empty | Case-insensitive match on `name`, `admission_number` or `email` |
+| `gender` | empty | Exact match, `male` or `female` (case-insensitive) |
+
+`search` and `gender` are combined with AND; `search` matches any of the three
+fields (OR). Both the count and the returned page use the same domain.
 
 Results are ordered by `id asc`. The `pagination` object contains:
 
@@ -578,9 +589,10 @@ Results are ordered by `id asc`. The `pagination` object contains:
 }
 ```
 
-`total` is the number of students in the database, `count` is the number of
+`total` is the number of students matching the filters, `count` is the number of
 records in this page, and `has_more` reports whether another page exists.
-Non-integer or out-of-range values return `400`.
+Non-integer or out-of-range `limit`/`offset` values and invalid `gender` values
+return `400`.
 
 ### Request fields
 
@@ -603,7 +615,7 @@ Non-integer or out-of-range values return `400`.
 
 | Status | When |
 | --- | --- |
-| `400` | Invalid JSON body, unknown fields, missing/invalid field values, non-existent `section_id`, invalid `limit`/`offset`, or a model validation error |
+| `400` | Invalid JSON body, unknown fields, missing/invalid field values, non-existent `section_id`, invalid `limit`/`offset` or `gender`, or a model validation error |
 | `403` | The user lacks access rights for the operation |
 | `404` | Student `<id>` does not exist |
 | `409` | Duplicate `admission_number`, or the student is still linked to other records on delete |
@@ -614,6 +626,10 @@ Non-integer or out-of-range values return `400`.
 # List students
 curl -c cookies.txt -b cookies.txt \
     "http://localhost:8070/v1/api/students"
+
+# Filter students by search term and gender, with pagination
+curl -c cookies.txt -b cookies.txt \
+    "http://localhost:8070/v1/api/students?search=omar&gender=male&limit=5&offset=0"
 
 # Show one student
 curl -c cookies.txt -b cookies.txt \
@@ -738,7 +754,7 @@ graph LR
 - [x] Enrollment chatter, activities and field tracking (mail integration)
 - [x] Bulk enrollment wizard from the students list (selection pre-filled, one draft enrollment per student)
 - [x] Student profile extension: personal details, address, emergency contact and notes tabs with unique national ID
-- [x] Student JSON API: CRUD endpoints (`GET`, `POST`, `PUT`, `DELETE` under `/v1/api/students`)
+- [x] Student JSON API: CRUD endpoints (`GET`, `POST`, `PUT`, `DELETE` under `/v1/api/students`), search/gender filters, pagination and local CORS support
 - [ ] Attendance
 - [ ] Grades & reports
 
