@@ -1,13 +1,7 @@
 # 🎓 School Management — Odoo 19
 
 
-![Odoo](https://img.shields.io/badge/Odoo-19.0-714B67?style=for-the-badge&logo=odoo&logoColor=white)
-
-![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)
-
-![License](https://img.shields.io/badge/License-LGPL--3-blue?style=for-the-badge)
-
-![Status](https://img.shields.io/badge/Status-In%20Development-orange?style=for-the-badge)
+![Odoo](https://img.shields.io/badge/Odoo-19.0-714B67?style=for-the-badge&logo=odoo&logoColor=white) ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white) ![License](https://img.shields.io/badge/License-LGPL--3-blue?style=for-the-badge) ![Status](https://img.shields.io/badge/Status-In%20Development-orange?style=for-the-badge)
 
 
 A standalone **Odoo 19** module to manage students, teachers, academic years,
