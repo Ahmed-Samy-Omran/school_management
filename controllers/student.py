@@ -1,4 +1,3 @@
-
 from psycopg2 import IntegrityError
 
 from odoo import http
@@ -7,9 +6,11 @@ from odoo.http import request
 
 
 class SchoolStudentAPI(http.Controller):
+
     MAX_PAGE_SIZE = 100
+
     # ==================================================
-    # GET ALL STUDENTS
+    # 1. GET ALL STUDENTS
     # ==================================================
 
     @http.route(
@@ -17,6 +18,7 @@ class SchoolStudentAPI(http.Controller):
         type="http",
         auth="user",
         methods=["GET"],
+        cors="http://localhost:5500",
     )
     def get_students(self):
 
@@ -30,28 +32,56 @@ class SchoolStudentAPI(http.Controller):
                 status=400,
             )
 
+        search_term = request.httprequest.args.get("search", "").strip()
+        gender=request.httprequest.args.get("gender", "")
+        #validate 
+        if gender :
+            gender = gender.strip().lower()
+            if gender not in ["male", "female"]:
+                return self._error_response(
+                    error="Invalid gender value. Allowed values are: male, female.",
+                    status=400,
+                )
+
         # 2. Validate Parameters
         if limit <= 0 or offset < 0:
             return self._error_response(
                 error="limit must be greater than zero and offset must be non-negative.",
                 status=400,
             )
+
         if limit > self.MAX_PAGE_SIZE:
             return self._error_response(
                 error=f"Limit cannot exceed {self.MAX_PAGE_SIZE}.",
                 status=400,
             )
-        # 3. Count Total Students
-        total_students = request.env["school.student"].search_count([])
 
-        # 4. Search for all students
+        # 3. Build Search Domain
+        domain = []
+        if search_term:
+            domain=[ "|", "|", ("name", "ilike", search_term),  ("admission_number", "ilike", search_term), ("email", "ilike", search_term),]
+
+        if gender:
+            domain.append(("gender", "=", gender))
+        # 3. Count Total Students
+        total_students = request.env["school.student"].search_count(domain)
+
+
+
+        
+
+       # 4. Search Students
         students = request.env["school.student"].search(
-            [], limit=limit, offset=offset, order="id asc",
-        )
+            domain,
+                limit=limit,
+                offset=offset,  
+                order="id asc"
+            )
+
 
         has_more = offset + limit < total_students
 
-        # Read the required fields
+        # 5. Read Student Fields
         students_data = students.read(
             [
                 "name",
@@ -66,8 +96,9 @@ class SchoolStudentAPI(http.Controller):
             ],
         )
 
-        # Convert Many2one section_id into JSON-friendly values
+        # 6. Convert Many2one Field
         for student in students_data:
+
             section = student.get("section_id")
 
             if section:
@@ -77,7 +108,7 @@ class SchoolStudentAPI(http.Controller):
                 student["section_id"] = False
                 student["section_name"] = False
 
-        # Return all students as JSON
+        # 7. Return Response
         return self._success_response(
             data=students_data,
             pagination={
@@ -92,28 +123,22 @@ class SchoolStudentAPI(http.Controller):
         )
 
     # ==================================================
-    # GET STUDENT BY ID
+    # 2. GET STUDENT BY ID
     # ==================================================
 
-    @http.route(
-        "/v1/api/students/<int:student_id>",
-        type="http",
-        auth="user",
-        methods=["GET"],
-    )
     def get_student(self, student_id):
 
-        # Search for the student using the provided ID
+        # 1. Find Student
         student = request.env["school.student"].browse(student_id)
 
-        # Check whether the student exists
+        # 2. Validate Student Existence
         if not student.exists():
             return self._error_response(
                 error="Student not found",
                 status=404,
             )
 
-        # Read student data
+        # 3. Read Student Data
         student_data = student.read(
             [
                 "name",
@@ -128,7 +153,7 @@ class SchoolStudentAPI(http.Controller):
             ],
         )[0]
 
-        # Convert Many2one section_id into JSON-friendly values
+        # 4. Convert Many2one Field
         section = student_data.get("section_id")
 
         if section:
@@ -138,7 +163,7 @@ class SchoolStudentAPI(http.Controller):
             student_data["section_id"] = False
             student_data["section_name"] = False
 
-        # Return the student as JSON
+        # 5. Return Response
         return self._success_response(
             data=student_data,
             message="Student retrieved successfully.",
@@ -147,7 +172,7 @@ class SchoolStudentAPI(http.Controller):
         )
 
     # ==================================================
-    # POST - CREATE NEW STUDENT
+    # 3. POST - CREATE NEW STUDENT
     # ==================================================
 
     @http.route(
@@ -155,32 +180,22 @@ class SchoolStudentAPI(http.Controller):
         type="http",
         auth="user",
         methods=["POST"],
-        csrf=False,  # Temporary for local Postman testing; review before production
+        cors="http://localhost:5500",
+        csrf=False,  # Temporary for local testing
     )
     def create_student(self):
 
-        # --------------------------------------------------
         # 1. Read Request Body
-        # --------------------------------------------------
-
         data = request.get_json_data()
 
-        # --------------------------------------------------
         # 2. Validate Request Body
-        # --------------------------------------------------
-
-        # Ensure the request body is a JSON object (Python Dictionary)
         if not isinstance(data, dict):
             return self._error_response(
                 error="Invalid request body. Expected a JSON object.",
                 status=400,
             )
 
-        # --------------------------------------------------
         # 3. Validate Allowed Fields
-        # --------------------------------------------------
-
-        # Define the fields accepted by this API
         allowed_fields = {
             "name",
             "admission_number",
@@ -190,7 +205,6 @@ class SchoolStudentAPI(http.Controller):
             "section_id",
         }
 
-        # Find fields that are not allowed
         unknown_fields = set(data.keys()) - allowed_fields
 
         if unknown_fields:
@@ -200,10 +214,7 @@ class SchoolStudentAPI(http.Controller):
                 details={"fields": sorted(unknown_fields)},
             )
 
-        # --------------------------------------------------
         # 4. Extract Request Values
-        # --------------------------------------------------
-
         name = data.get("name")
         admission_number = data.get("admission_number")
         gender = data.get("gender")
@@ -211,32 +222,24 @@ class SchoolStudentAPI(http.Controller):
         phone = data.get("phone")
         section_id = data.get("section_id")
 
-        # --------------------------------------------------
         # 5. Validate Required Fields
-        # --------------------------------------------------
-
-        # Validate student name
         if not isinstance(name, str) or not name.strip():
             return self._error_response(
                 error="The 'name' field is required and must be a non-empty string.",
                 status=400,
             )
 
-        # Validate admission number
         if not isinstance(admission_number, str) or not admission_number.strip():
             return self._error_response(
                 error="The 'admission_number' field is required and must be a non-empty string.",
                 status=400,
             )
 
-        # --------------------------------------------------
         # 6. Validate Gender
-        # --------------------------------------------------
-
         allowed_genders = ["male", "female"]
 
         if gender is not None:
-            # Ensure gender is a string
+
             if not isinstance(gender, str):
                 return self._error_response(
                     error="Gender must be a string.",
@@ -245,46 +248,33 @@ class SchoolStudentAPI(http.Controller):
 
             gender = gender.strip()
 
-            # Ensure gender has an allowed value
             if gender and gender not in allowed_genders:
                 return self._error_response(
                     error=f"Invalid gender value. Allowed values are: {', '.join(allowed_genders)}",
                     status=400,
                 )
 
-        # --------------------------------------------------
         # 7. Validate Optional Fields
-        # --------------------------------------------------
-
-        # Email must be a string if provided
         if email is not None and not isinstance(email, str):
             return self._error_response(
                 error="Email must be a string.",
                 status=400,
             )
 
-        # Phone must be a string if provided
         if phone is not None and not isinstance(phone, str):
             return self._error_response(
                 error="Phone must be a string.",
                 status=400,
             )
 
-        # --------------------------------------------------
         # 8. Validate Section ID Type
-        # --------------------------------------------------
-
-        # Ensure section_id is an integer (not a boolean or string)
         if type(section_id) is not int:
             return self._error_response(
                 error="The 'section_id' field must be an integer.",
                 status=400,
             )
 
-        # --------------------------------------------------
         # 9. Validate Section Existence
-        # --------------------------------------------------
-
         section = request.env["school.section"].browse(section_id)
 
         if not section.exists():
@@ -293,11 +283,7 @@ class SchoolStudentAPI(http.Controller):
                 status=400,
             )
 
-        # --------------------------------------------------
         # 10. Prepare Validated Values
-        # --------------------------------------------------
-
-        # Build a dictionary containing clean, validated values
         vals = {
             "name": name.strip(),
             "admission_number": admission_number.strip(),
@@ -307,14 +293,11 @@ class SchoolStudentAPI(http.Controller):
             "section_id": section.id,
         }
 
-        # --------------------------------------------------
         # 11. Create Student with Error Handling
-        # --------------------------------------------------
         try:
-            with (
-                request.env.cr.savepoint()
-            ):  # Use a savepoint to handle potential database constraint violations
+            with request.env.cr.savepoint():
                 student = request.env["school.student"].create(vals)
+
         except ValidationError as e:
             return self._error_response(
                 error=str(e),
@@ -332,16 +315,14 @@ class SchoolStudentAPI(http.Controller):
                 error=str(e),
                 status=400,
             )
+
         except IntegrityError:
             return self._error_response(
                 error="The admission number already exists.",
                 status=409,
             )
 
-        # --------------------------------------------------
         # 12. Read Created Student
-        # --------------------------------------------------
-
         student_data = student.read(
             [
                 "name",
@@ -356,10 +337,7 @@ class SchoolStudentAPI(http.Controller):
             ],
         )[0]
 
-        # --------------------------------------------------
         # 13. Convert Many2one Field
-        # --------------------------------------------------
-
         section = student_data.get("section_id")
 
         if section:
@@ -369,10 +347,7 @@ class SchoolStudentAPI(http.Controller):
             student_data["section_id"] = False
             student_data["section_name"] = False
 
-        # --------------------------------------------------
         # 14. Return Created Student
-        # --------------------------------------------------
-
         return self._success_response(
             data=student_data,
             message="Student created successfully.",
@@ -381,54 +356,57 @@ class SchoolStudentAPI(http.Controller):
         )
 
     # ==================================================
-    # PUT - UPDATE STUDENT BY ID
+    # 4. SHARED ROUTE - GET / PUT / DELETE
     # ==================================================
 
     @http.route(
         "/v1/api/students/<int:student_id>",
         type="http",
         auth="user",
-        methods=["PUT"],
-        csrf=False,  # Temporary for local testing
+        methods=["GET", "PUT", "DELETE"],
+        csrf=False,
+        cors="http://localhost:5500",
     )
+    def student_dispatcher(self, student_id):
+
+        method = request.httprequest.method
+
+        if method == "GET":
+            return self.get_student(student_id)
+
+        if method == "PUT":
+            return self.update_student(student_id)
+
+        if method == "DELETE":
+            return self.delete_student(student_id)
+
+    # ==================================================
+    # 5. PUT - UPDATE STUDENT BY ID
+    # ==================================================
+
     def update_student(self, student_id):
 
-        # --------------------------------------------------
         # 1. Find Student
-        # --------------------------------------------------
-
         student = request.env["school.student"].browse(student_id)
 
-        # --------------------------------------------------
         # 2. Validate Student Existence
-        # --------------------------------------------------
-
         if not student.exists():
             return self._error_response(
                 error="Student not found",
                 status=404,
             )
 
-        # --------------------------------------------------
         # 3. Read Request Body
-        # --------------------------------------------------
-
         data = request.get_json_data()
 
-        # --------------------------------------------------
         # 4. Validate Request Body
-        # --------------------------------------------------
-
         if not isinstance(data, dict):
             return self._error_response(
                 error="Invalid request body. Expected a JSON object.",
                 status=400,
             )
 
-        # --------------------------------------------------
         # 5. Validate Allowed Fields
-        # --------------------------------------------------
-
         allowed_fields = {
             "name",
             "admission_number",
@@ -447,10 +425,7 @@ class SchoolStudentAPI(http.Controller):
                 details={"fields": sorted(unknown_fields)},
             )
 
-        # --------------------------------------------------
         # 6. Extract Request Values
-        # --------------------------------------------------
-
         name = data.get("name")
         admission_number = data.get("admission_number")
         gender = data.get("gender")
@@ -458,10 +433,7 @@ class SchoolStudentAPI(http.Controller):
         phone = data.get("phone")
         section_id = data.get("section_id")
 
-        # --------------------------------------------------
         # 7. Validate Required Fields
-        # --------------------------------------------------
-
         if not isinstance(name, str) or not name.strip():
             return self._error_response(
                 error="The 'name' field is required and must be a non-empty string.",
@@ -474,20 +446,14 @@ class SchoolStudentAPI(http.Controller):
                 status=400,
             )
 
-        # --------------------------------------------------
         # 8. Validate Section ID Type
-        # --------------------------------------------------
-
         if type(section_id) is not int:
             return self._error_response(
                 error="The 'section_id' field must be an integer.",
                 status=400,
             )
 
-        # --------------------------------------------------
         # 9. Validate Section Existence
-        # --------------------------------------------------
-
         section = request.env["school.section"].browse(section_id)
 
         if not section.exists():
@@ -496,13 +462,11 @@ class SchoolStudentAPI(http.Controller):
                 status=400,
             )
 
-        # --------------------------------------------------
         # 10. Validate Gender
-        # --------------------------------------------------
-
         allowed_genders = ["male", "female"]
 
         if gender is not None:
+
             if not isinstance(gender, str):
                 return self._error_response(
                     error="Gender must be a string.",
@@ -517,10 +481,7 @@ class SchoolStudentAPI(http.Controller):
                     status=400,
                 )
 
-        # --------------------------------------------------
         # 11. Validate Optional Fields
-        # --------------------------------------------------
-
         if email is not None and not isinstance(email, str):
             return self._error_response(
                 error="Email must be a string.",
@@ -533,10 +494,7 @@ class SchoolStudentAPI(http.Controller):
                 status=400,
             )
 
-        # --------------------------------------------------
         # 12. Prepare Validated Values
-        # --------------------------------------------------
-
         vals = {
             "name": name.strip(),
             "admission_number": admission_number.strip(),
@@ -546,10 +504,7 @@ class SchoolStudentAPI(http.Controller):
             "section_id": section.id,
         }
 
-        # --------------------------------------------------
         # 13. Update Student with Error Handling
-        # --------------------------------------------------
-
         try:
             with request.env.cr.savepoint():
                 student.write(vals)
@@ -578,10 +533,7 @@ class SchoolStudentAPI(http.Controller):
                 status=400,
             )
 
-        # --------------------------------------------------
         # 14. Read Updated Student
-        # --------------------------------------------------
-
         student_data = student.read(
             [
                 "name",
@@ -596,10 +548,7 @@ class SchoolStudentAPI(http.Controller):
             ],
         )[0]
 
-        # --------------------------------------------------
         # 15. Convert Many2one Field
-        # --------------------------------------------------
-
         section_data = student_data.get("section_id")
 
         if section_data:
@@ -609,10 +558,7 @@ class SchoolStudentAPI(http.Controller):
             student_data["section_id"] = False
             student_data["section_name"] = False
 
-        # --------------------------------------------------
         # 16. Return Updated Student
-        # --------------------------------------------------
-
         return self._success_response(
             data=student_data,
             message="Student updated successfully.",
@@ -620,13 +566,10 @@ class SchoolStudentAPI(http.Controller):
             pagination=None,
         )
 
-    @http.route(
-        "/v1/api/students/<int:student_id>",
-        type="http",
-        auth="user",
-        methods=["DELETE"],
-        csrf=False,
-    )
+    # ==================================================
+    # 6. DELETE - DELETE STUDENT BY ID
+    # ==================================================
+
     def delete_student(self, student_id):
 
         # 1. Find Student
@@ -670,7 +613,17 @@ class SchoolStudentAPI(http.Controller):
             pagination=None,
         )
 
-    def _success_response(self, data=None, message=None, status=200, pagination=None):
+    # ==================================================
+    # 7. SUCCESS RESPONSE
+    # ==================================================
+
+    def _success_response(
+        self,
+        data=None,
+        message=None,
+        status=200,
+        pagination=None,
+    ):
         return request.make_json_response(
             {
                 "success": True,
@@ -682,7 +635,17 @@ class SchoolStudentAPI(http.Controller):
             status=status,
         )
 
-    def _error_response(self, error, status=400, message=None, details=None):
+    # ==================================================
+    # 8. ERROR RESPONSE
+    # ==================================================
+
+    def _error_response(
+        self,
+        error,
+        status=400,
+        message=None,
+        details=None,
+    ):
         return request.make_json_response(
             {
                 "success": False,
