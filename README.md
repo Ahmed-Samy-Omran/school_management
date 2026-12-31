@@ -1,13 +1,19 @@
 # 🎓 School Management — Odoo 19
 
+
 ![Odoo](https://img.shields.io/badge/Odoo-19.0-714B67?style=for-the-badge&logo=odoo&logoColor=white)
+
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)
+
 ![License](https://img.shields.io/badge/License-LGPL--3-blue?style=for-the-badge)
+
 ![Status](https://img.shields.io/badge/Status-In%20Development-orange?style=for-the-badge)
+
 
 A standalone **Odoo 19** module to manage students, teachers, academic years,
 classes (grades), sections and enrollments. This repository contains **only**
 the `school_management` module.
+
 
 ---
 
@@ -62,6 +68,7 @@ registries:
 | Multi-user access | Access rights defined for internal users |
 | Student JSON API | CRUD endpoints under `/v1/api/students`: `GET` list/detail (with `search`, `gender`, `limit` and `offset`), `POST` create, `PUT` update and `DELETE` delete, with the section flattened to id + name, CORS support for local frontend development and a unified `{success, data, error, message}` envelope |
 
+
 ---
 
 ## 🧩 Module Architecture
@@ -74,48 +81,39 @@ flowchart TD
     A --> E["Menus"]
     A --> F["Dependencies<br/>base · mail"]
     A --> G["Controllers"]
-
     G --> G1["Student JSON API<br/>/v1/api/students<br/>GET · POST · PUT · DELETE<br/>search · gender · CORS"]
-
     B --> B1["school.student"]
     B1 --> B1a["Fields<br/>name, admission_number, gender,<br/>date_of_birth, email, phone,<br/>section_id «required», active,<br/>middle_name, nationality, national_id,<br/>blood_group, address, city, postal_code,<br/>emergency_contact_name,<br/>emergency_contact_phone,<br/>admission_date, previous_school, notes"]
     B1 --> B1b["Computed<br/>age (_compute_age)"]
     B1 --> B1c["Constraints<br/>unique(admission_number)<br/>unique(national_id)<br/>no future dates"]
     B1 --> B1d["Profile tabs<br/>Personal · Address<br/>Emergency contact · Notes"]
-
     B --> B2["school.teacher"]
     B2 --> B2a["Fields<br/>name, employee_number, email, phone,<br/>hire_date, specialization, employment_type"]
     B2 --> B2b["Computed<br/>years_of_service, contact_summary «stored»"]
     B2 --> B2c["Constraints<br/>unique(employee_number)<br/>hire_date not in future<br/>valid email format"]
-
     B --> B3["school.academic_year"]
     B3 --> B3a["Fields<br/>name, code, date_start, date_end,<br/>state, is_current, active"]
     B3 --> B3b["Computed<br/>duration_days (not stored)"]
     B3 --> B3c["Constraints<br/>unique(code)<br/>date_start <= date_end<br/>no overlapping active years<br/>one current year"]
     B3 --> B3d["Actions<br/>action_open · action_close<br/>action_set_current"]
-
     B --> B4["school.class"]
     B4 --> B4a["Fields<br/>name, code, description,<br/>sequence, active"]
     B4 --> B4b["Computed<br/>section_count<br/>(_compute_section_count)"]
     B4 --> B4c["Constraints<br/>unique(code)"]
-
     B --> B5["school.section"]
     B5 --> B5a["Fields<br/>name, code, capacity, class_id,<br/>academic_year_id, class_teacher_id,<br/>student_ids, enrollment_ids, active"]
     B5 --> B5b["Computed<br/>enrollment_count, student_count,<br/>available_seats, is_full «stored»,<br/>capacity_status"]
     B5 --> B5c["Constraints<br/>unique(code)<br/>unique(name, class, year)<br/>confirmed enrollments <= capacity"]
     B5 --> B5d["Actions<br/>action_open_enrollments"]
-
     B --> B6["school.enrollment"]
     B6 --> B6a["Fields<br/>enrollment_number, student_id,<br/>academic_year_id, grade_id, section_id,<br/>state"]
     B6 --> B6b["Constraints<br/>unique(enrollment_number)<br/>section matches grade and year<br/>no duplicate active enrollment"]
     B6 --> B6c["Actions<br/>action_confirm · action_cancel<br/>action_reset_to_draft"]
     B6 --> B6d["Mail integration<br/>mail.thread · mail.activity.mixin<br/>chatter · activities · tracking"]
-
     B --> B7["bulk.enrollment.wizard"]
     B7 --> B7a["Fields<br/>students_ids, academic_year_id,<br/>grade_id, section_id"]
     B7 --> B7b["Action<br/>action_create_enrollments"]
     B7 --> B7c["Opened from the students list<br/>Actions ▸ Bulk Enrollment<br/>(selected students pre-filled)"]
-
     C --> C1["Student Views<br/>list · form · search"]
     C --> C2["Teacher Views<br/>list · form · search"]
     C --> C3["Academic Year Views<br/>list · form · search"]
@@ -124,9 +122,7 @@ flowchart TD
     C --> C7["Enrollment Views<br/>list · form · search"]
     C --> C8["Bulk Enrollment View<br/>wizard form (target: new)"]
     C --> C6["Window Actions<br/>action_school_student<br/>action_school_teacher<br/>action_academic_year<br/>action_school_class<br/>action_school_section<br/>action_school_enrollment<br/>action_bulk_enrollment_wizard"]
-
     D --> D1["ir.model.access.csv<br/>base.group_user: R/W/C/D"]
-
     E --> E1["School Management"]
     E1 --> E2["Students"]
     E1 --> E3["Teachers"]
@@ -134,7 +130,6 @@ flowchart TD
     E1 --> E5["Grades"]
     E1 --> E6["Sections"]
     E1 --> E7["Enrollments"]
-
     C1 --> E2
     C2 --> E3
     C3 --> E4
@@ -142,6 +137,7 @@ flowchart TD
     C5 --> E6
     C7 --> E7
 ```
+
 
 ---
 
@@ -162,7 +158,6 @@ classDiagram
         +_compute_age()
         +_check_date_of_birth()
     }
-
     class school_teacher {
         +Char name
         +Char employee_number «unique»
@@ -179,7 +174,6 @@ classDiagram
         +_compute_contact_summary()
         +_check_email()
     }
-
     class school_academic_year {
         +Char name
         +Char code «unique»
@@ -197,7 +191,6 @@ classDiagram
         +action_close()
         +action_set_current()
     }
-
     class school_class {
         +Char name
         +Char code «unique»
@@ -208,7 +201,6 @@ classDiagram
         +Integer section_count «computed»
         +_compute_section_count()
     }
-
     class school_section {
         +Char name
         +Char code «unique»
@@ -232,7 +224,6 @@ classDiagram
         +action_open_enrollments()
         +_check_capacity()
     }
-
     class school_enrollment {
         +MailThread mail.thread
         +MailActivities mail.activity.mixin
@@ -250,7 +241,6 @@ classDiagram
         +action_cancel()
         +action_reset_to_draft()
     }
-
     class bulk_enrollment_wizard {
         +Many2many students_ids «required»
         +Many2one academic_year_id «required»
@@ -259,14 +249,12 @@ classDiagram
         +default_get()
         +action_create_enrollments()
     }
-
     school_class "1" --> "*" school_section : class_id / section_ids
     school_academic_year "1" --> "*" school_section : academic_year_id
     school_teacher "1" --> "*" school_section : class_teacher_id
     school_section "1" --> "*" school_student : section_id / student_ids
     school_section "1" --> "*" school_enrollment : section_id / enrollment_ids
     school_student "1" --> "*" school_enrollment : student_id
-    school_academic_year "1" --> "*" school_enrollment : academic_year_id
     school_class "1" --> "*" school_enrollment : grade_id
     bulk_enrollment_wizard "*" --> "*" school_student : students_ids
     bulk_enrollment_wizard ..> school_enrollment : creates
@@ -398,6 +386,7 @@ flowchart TD
   `available_seats` and `capacity_status` are computed on the fly;
   `contact_summary` and `is_full` are computed and stored.
 
+
 ---
 
 ## 📂 Project Structure
@@ -444,16 +433,25 @@ school_management/
 ## Screenshots
 
 ### Student Form
+
 ![Student Form](docs/student-form.jpg)
+
 Student profile with admission number, computed age, and contact information.
 
+
 ### Enrollment Form
+
 ![Enrollment Form](docs/enrollment-form.jpg)
+
 Student enrollment with academic year, grade, section, and confirmed state.
 
+
 ### Sections List
+
 ![Sections List](docs/sections-list.jpg)
+
 Sections list with capacity, student count, and available seats.
+
 
 ---
 
@@ -462,12 +460,18 @@ Sections list with capacity, student count, and available seats.
 1. Clone the module into your Odoo **addons** path:
 
    ```bash
+
    git clone https://github.com/Ahmed-Samy-Omran/school_management.git
+
    ```
 
+
 2. Restart the Odoo server.
+
 3. In Odoo: **Apps → Update Apps List**.
+
 4. Search for **School Management System** and click **Install**.
+
 5. If the module is already installed, click **Upgrade** instead to load new
    models, views and menus. Version `19.0.1.5.0` adds the section enrollment
    smart button, so an upgrade is required on existing databases.
@@ -479,32 +483,40 @@ Sections list with capacity, student count, and available seats.
 ## 🚀 Usage
 
 1. Open the **School Management** app from the main menu.
+
 2. **Students → New**: fill the name, admission number and (required) section;
    the age is computed automatically.
+
 3. **Teachers → New**: fill the name, employee number, hire date,
    specialization and employment type — years of service and contact summary
    are computed for you.
+
 4. **Academic Years → New**: fill the name, a unique code and the start/end
    dates; the duration in days is computed automatically. Use **Open** to move
    the year from draft to open, **Set as Current** to make it the active year
    and **Close** to finish it.
+
 5. **Grades → New**: fill the name and unique code; optionally set the sequence
    and description. The **Sections** tab lists the grade's sections.
+
 6. **Sections → New**: fill the name, unique code, grade and academic year;
    optionally choose a class teacher and set the capacity. Student count,
    available seats, full state and capacity status are computed automatically.
    Use the **Enrollments** smart button to see the section's enrollments and
    open a new one with the section pre-filled.
+
 7. **Enrollments → New**: choose a student, academic year, grade and section.
    The enrollment number is generated automatically. Use **Confirm Enrollment**
    to activate it (validates the year, duplicate enrollment and section
    capacity), **Cancel Enrollment** to cancel it, or **Reset to Draft** to try
    again. Use the chatter below the form to log notes, schedule activities and
    follow tracked field changes.
+
 8. **Bulk enrollment**: in the **Students** list, tick several students, then
    **Actions → Bulk Enrollment**. The wizard is pre-filled with the selection;
    choose the academic year, grade and section once and click
    **Create Enrollments** to create one draft enrollment per student.
+
 9. Use the search bar to filter **Active / Archived** and **Full Sections /
    Sections With Seats**, filter academic years by state or current year,
    filter enrollments by status, filter teachers by employment type or
@@ -515,17 +527,9 @@ Sections list with capacity, student count, and available seats.
 
 ## 🌐 Student JSON API
 
-A JSON CRUD API for students is exposed by `controllers/student.py`. All
-endpoints use `auth="user"`, so the caller must be logged in (session cookie) or
-use an API key, and responses respect the access rights of that user. Write
-endpoints currently use `csrf=False` for easy local testing — review this
-before exposing the module in production.
+A JSON CRUD API for students is exposed by `controllers/student.py`. All endpoints use `auth="user"`, so the caller must be logged in (session cookie) or use an API key. Responses respect the access rights of that user.
 
-The routes allow requests from `http://localhost:5500` (for local frontend
-development). `models/ir_http.py` extends `ir.http._pre_dispatch` to add
-`Access-Control-Allow-Credentials: true` when the request `Origin` matches the
-route's `cors` value, so browsers can send the Odoo session cookie. Change or
-remove the `cors` option on the routes before deploying to production.
+> ⚠️ **Before production:** write endpoints currently use `csrf=False` for easy local testing, and the routes allow CORS from `http://localhost:5500` (local frontend development). Review both before deploying.
 
 | Method | Endpoint | Description | Success |
 | --- | --- | --- | --- |
@@ -535,64 +539,38 @@ remove the `cors` option on the routes before deploying to production.
 | `PUT` | `/v1/api/students/<id>` | Update a student (full payload) | `200` |
 | `DELETE` | `/v1/api/students/<id>` | Delete a student | `200` |
 
-Each student is returned with `name`, `admission_number`, `gender`,
-`date_of_birth`, `email`, `phone`, `age`, `active`, and the section flattened to
-`section_id` (the id) and `section_name`. `read()` also returns each record's
-`id`, even though it is not listed in the requested fields.
+Each student is returned with `name`, `admission_number`, `gender`, `date_of_birth`, `email`, `phone`, `age`, `active`, and the section flattened to `section_id` (the id) and `section_name`.
 
 ### Response envelope
 
-Every response uses the same JSON envelope, produced by `_success_response()`
-and `_error_response()`:
+Every response uses the same JSON envelope:
 
 ```json
 {
   "success": true,
-  "data": {},
+  "data": [...],
   "error": null,
   "message": "Students retrieved successfully.",
   "pagination": null
 }
 ```
 
-- `success` — `true` for `2xx`, `false` for the error responses below.
-- `data` — the student object, list of students, or `null` for errors and delete.
-- `error` — `null` on success, otherwise `{"message": "...", "details": ...}`;
-  `details` carries extra context such as `{"fields": [...]}` for unknown fields.
+- `success` — `true` for `2xx`, `false` for errors.
+- `data` — the student object, a list of students, or `null` for errors and delete.
+- `error` — `null` on success, otherwise `{"message": "...", "details": ...}`.
 - `message` — human-readable outcome message (`null` on errors).
-- `pagination` — pagination metadata on `GET /v1/api/students`, `null` on all
-  other responses and on errors.
+- `pagination` — metadata on `GET /v1/api/students` only, `null` elsewhere.
 
 ### List filtering and pagination
 
-`GET /v1/api/students` accepts four optional query parameters:
-
 | Parameter | Default | Rules |
 | --- | --- | --- |
-| `limit` | `10` | Must be `> 0` and `<= 100` (`MAX_PAGE_SIZE`) |
+| `limit` | `10` | Must be `> 0` and `<= 100` |
 | `offset` | `0` | Must be `>= 0` |
 | `search` | empty | Case-insensitive match on `name`, `admission_number` or `email` |
 | `gender` | empty | Exact match, `male` or `female` (case-insensitive) |
 
-`search` and `gender` are combined with AND; `search` matches any of the three
-fields (OR). Both the count and the returned page use the same domain.
-
-Results are ordered by `id asc`. The `pagination` object contains:
-
-```json
-{
-  "limit": 10,
-  "offset": 0,
-  "total": 27,
-  "count": 10,
-  "has_more": true
-}
-```
-
-`total` is the number of students matching the filters, `count` is the number of
-records in this page, and `has_more` reports whether another page exists.
-Non-integer or out-of-range `limit`/`offset` values and invalid `gender` values
-return `400`.
+`search` and `gender` combine with AND; `search` matches any of the three fields (OR). Invalid values return `400`.
 
 ### Request fields
 
@@ -605,10 +583,8 @@ return `400`.
 | `email` | string | No | Must be a string when provided |
 | `phone` | string | No | Must be a string when provided |
 
-- Unknown fields are rejected with `400`; the rejected names are in
-  `error.details.fields`.
-- Both `POST` and `PUT` expect the full payload: `name`, `admission_number`
-  and `section_id` are required on update as well.
+- Unknown fields are rejected with `400`; the rejected names are in `error.details.fields`.
+- `POST` and `PUT` both expect the full payload: `name`, `admission_number` and `section_id` are required on update as well.
 - `date_of_birth`, `age` and `active` are read-only through this API.
 
 ### Error responses
@@ -622,98 +598,29 @@ return `400`.
 
 ### Examples
 
+Authenticate first to get a session cookie:
+
+```bash
+curl -c cookies.txt -X POST \
+    -H "Content-Type: application/json" \
+    -d '{"jsonrpc": "2.0", "method": "call", "params": {"db": "<database>", "login": "<login>", "password": "<password>"}, "id": 1}' \
+    "http://localhost:8070/web/session/authenticate"
+```
+
 ```bash
 # List students
-curl -c cookies.txt -b cookies.txt \
-    "http://localhost:8070/v1/api/students"
-
-# Filter students by search term and gender, with pagination
-curl -c cookies.txt -b cookies.txt \
-    "http://localhost:8070/v1/api/students?search=omar&gender=male&limit=5&offset=0"
-
-# Show one student
-curl -c cookies.txt -b cookies.txt \
-    "http://localhost:8070/v1/api/students/1"
-
+curl -b cookies.txt "http://localhost:8070/v1/api/students?search=omar&gender=male&limit=5&offset=0"
 # Create a student
-curl -c cookies.txt -b cookies.txt -X POST \
+curl -b cookies.txt -X POST \
     -H "Content-Type: application/json" \
     -d '{"name": "Omar Hassan", "admission_number": "ADM-001",
          "gender": "male", "email": "omar@example.com",
          "phone": "+20 100 000 0000", "section_id": 1}' \
     "http://localhost:8070/v1/api/students"
-
-# Update a student
-curl -c cookies.txt -b cookies.txt -X PUT \
-    -H "Content-Type: application/json" \
-    -d '{"name": "Omar Hassan", "admission_number": "ADM-001",
-         "gender": "male", "email": "omar@example.com",
-         "phone": "+20 100 000 0001", "section_id": 1}' \
-    "http://localhost:8070/v1/api/students/1"
-
-# Delete a student
-curl -c cookies.txt -b cookies.txt -X DELETE \
-    "http://localhost:8070/v1/api/students/1"
 ```
 
-Example response (list, shortened):
+📖 **Full API reference:** [`docs/api.md`](docs/api.md)
 
-```json
-{
-  "success": true,
-  "data": [
-    {
-      "id": 1,
-      "name": "Omar Hassan",
-      "admission_number": "ADM-001",
-      "gender": "male",
-      "date_of_birth": "2010-05-14",
-      "email": "omar@example.com",
-      "phone": "+20 100 000 0000",
-      "age": 15,
-      "section_id": 1,
-      "section_name": "Grade 8 - A",
-      "active": true
-    }
-  ],
-  "error": null,
-  "message": "Students retrieved successfully.",
-  "pagination": {
-    "limit": 10,
-    "offset": 0,
-    "total": 1,
-    "count": 1,
-    "has_more": false
-  }
-}
-```
-
-Delete success response:
-
-```json
-{
-  "success": true,
-  "data": null,
-  "error": null,
-  "message": "Student deleted successfully.",
-  "pagination": null
-}
-```
-
-Error response example (`404`):
-
-```json
-{
-  "success": false,
-  "data": null,
-  "error": {
-    "message": "Student not found",
-    "details": null
-  },
-  "message": null,
-  "pagination": null
-}
-```
 
 ---
 
@@ -757,6 +664,7 @@ graph LR
 - [x] Student JSON API: CRUD endpoints (`GET`, `POST`, `PUT`, `DELETE` under `/v1/api/students`), search/gender filters, pagination and local CORS support
 - [ ] Attendance
 - [ ] Grades & reports
+
 
 ---
 
