@@ -1,6 +1,11 @@
+import logging
+import requests
+
 from odoo import models, fields, api, _
 from odoo.exceptions import ValidationError, UserError
 
+
+_logger = logging.getLogger(__name__)
 
 class SchoolEnrollment(models.Model):
     _name = "school.enrollment"
@@ -178,6 +183,53 @@ class SchoolEnrollment(models.Model):
                     _("This student already has an enrollment for this academic year.")
                 )
 
+
+    # --------------------------------------------------
+    # Notify Telegram
+    # --------------------------------------------------
+    def _notify_telegram_enrollment(self):
+        self.ensure_one()
+        params=self.env['ir.config_parameter'].sudo() # get the config parameters from the system Parameters model
+        token = params.get_param("telegram.bot_token")
+        chat_id = params.get_param("telegram.chat_id")
+
+        if not token or not chat_id:
+            _logger.warning("Telegram bot token or chat ID is not configured.")
+            return
+        
+        message = (
+                "✅ New Enrollment Confirmed!\n"
+                f"Student: {self.student_id.display_name}\n"
+                f"Grade: {self.grade_id.display_name}\n"
+                f"Section: {self.section_id.display_name}\n"
+                f"Academic Year: {self.academic_year_id.display_name}\n"
+                f"Enrollment Number: {self.enrollment_number}")
+
+        url = f"https://api.telegram.org/bot{token}/sendMessage"  # rest API endpoint for sending messages
+        payload = { # the data to be sent in the request body to telgram in dict format
+            "chat_id": chat_id,
+            "text": message,
+        }
+
+        try:
+            response =requests.post(url, json=payload,timeout=10,)  # send a POST request to the Telegram API with the payload as JSON
+            response.raise_for_status()  # raise an exception if the request was unsuccessful
+            result = response.json() # parse the response JSON to a Python dict
+            if not result.get("ok"):
+                _logger.error(f"Telegram API error: {result.get('description')}")
+
+        except requests.RequestException:
+          _logger.error("Telegram request failed.")
+
+        except ValueError:
+            _logger.error(
+                "Telegram returned an invalid JSON response for enrollment %s.",
+                self.enrollment_number,
+            )
+
+        
+
+
     # --------------------------------------------------
     # Confirm: Draft -> Confirmed
     # --------------------------------------------------
@@ -192,6 +244,7 @@ class SchoolEnrollment(models.Model):
             enrollment._check_enrollment_eligibility()
 
             enrollment.state = "confirmed"
+            enrollment._notify_telegram_enrollment()
 
     # --------------------------------------------------
     # Cancel: Confirmed -> Cancelled
